@@ -152,6 +152,10 @@ The [artwork](docs/design.md#how-the-pictures-are-made) and [audio assets](docs/
 
 There is no warranty. A theme can only change how the menu looks and sounds, and applying another one undoes it.
 
+## Related
+
+[miyoo-mini-plus-enhancements](https://github.com/limaenz/miyoo-mini-plus-enhancements): fixes and patches for ports, sharper scaling, library descriptions and a frame-time bench for the same console.
+
 ## Licence
 
 - **Code:** [MIT](LICENSE)
