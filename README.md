@@ -56,7 +56,13 @@ RedOnion can show the consoles as a carousel, and each theme has a poster for al
 
 **Events:** boot, shutdown, saving, and low battery, shown as low water.
 
-![Event screens](docs/images/arrakis/events.webp)
+| Arrakis | Arrakis Night | Giedi Prime |
+|---|---|---|
+| ![Event screens of Arrakis](docs/images/arrakis/events.webp) | ![Event screens of Arrakis Night](docs/images/arrakis-night/events.webp) | ![Event screens of Giedi Prime](docs/images/giedi-prime/events.webp) |
+
+| New Arrakeen | Caladan |
+|---|---|
+| ![Event screens of New Arrakeen](docs/images/new-arrakeen/events.webp) | ![Event screens of Caladan](docs/images/caladan/events.webp) |
 
 **Icons:** 58 consoles as relics, 76 tiles for the emulators of Expert mode, and 42 app signs cut in stone and lit from inside.
 
@@ -88,7 +94,7 @@ Keep the result to yourself: do not publish a theme with someone else's music in
 
 ## Build
 
-Needs Python 3.11 or later and `ffmpeg`.
+Needs Python 3.12 or later and `ffmpeg`.
 
 ```bash
 pip install -r requirements.txt

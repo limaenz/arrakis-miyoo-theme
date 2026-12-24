@@ -43,20 +43,8 @@ def thopter(p):
     p.line((.43, .92), (.57, .92), w=.035)
 
 
-def spice(p):
-    """A honeycomb of melange crystals."""
-    r = .165
-    for x, y, full in ((.5, .5, 1), (.5, .2, 0), (.5, .8, 0), (.24, .35, 0), (.76, .35, 1), (.24, .65, 1), (.76, .65, 0)):
-        # flat-topped cells pack in this layout
-        points = [(x + r * COS(k * math.pi / 3), y + r * SIN(k * math.pi / 3)) for k in range(6)]
-        if full:
-            p.poly(*points)
-        else:
-            p.line(*points, points[0], w=.035)
-
-
 def melange(p):
-    """The same crystals for small sizes: three of them."""
+    """Three crystals of spice."""
     r = .235
     for x, y, full in ((.29, .5, 0), (.655, .29, 1), (.655, .71, 0)):
         points = [(x + r * COS(k * math.pi / 3), y + r * SIN(k * math.pi / 3)) for k in range(6)]

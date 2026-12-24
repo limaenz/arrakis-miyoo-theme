@@ -42,12 +42,13 @@ def main(author="limaenz"):
         sheet(shots, 3, (480, 360)).save(os.path.join(target, "screens.webp"), quality=88)
         frames = [extra(f"chargingState{k}").resize((240, 240), Image.LANCZOS) for k in range(24)]
         frames[0].save(os.path.join(target, "charging.webp"), save_all=True, append_images=frames[1:], duration=80, loop=0, quality=80)
-        art = [Image.open(os.path.join(theme, "icons", n + ".png")) for n in CONSOLES]
-        sheet(art, 14, (90, 98), 6, edition["colors"]["background"]).save(os.path.join(target, "consoles.webp"), quality=90)
-        art = [Image.open(os.path.join(theme, "icons", "app", n + ".png")) for n in APPS]
-        sheet(art, 14, (74, 74), 14, edition["colors"]["background"]).save(os.path.join(target, "apps.webp"), quality=90)
-        art = [Image.open(os.path.join(theme, "icons", "rapp", n + ".png")) for n in EXPERT]
-        sheet(art, 6, TILE, 10, edition["colors"]["background"]).save(os.path.join(target, "expert.webp"), quality=90)
+        if name == ORDER[0]:  # the icon sheets are shown for one theme only
+            art = [Image.open(os.path.join(theme, "icons", n + ".png")) for n in CONSOLES]
+            sheet(art, 14, (90, 98), 6, edition["colors"]["background"]).save(os.path.join(target, "consoles.webp"), quality=90)
+            art = [Image.open(os.path.join(theme, "icons", "app", n + ".png")) for n in APPS]
+            sheet(art, 14, (74, 74), 14, edition["colors"]["background"]).save(os.path.join(target, "apps.webp"), quality=90)
+            art = [Image.open(os.path.join(theme, "icons", "rapp", n + ".png")) for n in EXPERT]
+            sheet(art, 6, TILE, 10, edition["colors"]["background"]).save(os.path.join(target, "expert.webp"), quality=90)
         hero += [(name, (events[0], events[1], shots[0]), shots[2], theme)]
     hero.sort(key=lambda h: ORDER.index(h[0]))
     sheet([p for column in zip(*(h[1] for h in hero)) for p in column], len(ORDER), (384, 288)).save(os.path.join(IMAGES, "hero.webp"), quality=88)
