@@ -1,10 +1,10 @@
-Three themes for the Miyoo Mini Plus: **Arrakis**, **Arrakis Night** and **Giedi Prime**.
+Four themes for the Miyoo Mini Plus: **Arrakis**, **Arrakis Night**, **Giedi Prime** and **New Arrakeen**.
 
 1. Download a zip below. Do not unzip it.
 2. Copy it to the `Themes` folder on the SD card.
 3. Open **Apps → Themes** and apply it.
 
-Arrakis and Giedi Prime need RedOnion. Arrakis Night also works on stock Onion.
+All four work on RedOnion and on stock Onion.
 
 These themes were tested on a PC with RedOnion 4.6.1's menu code, not yet on a device. Please open an issue to say how they look and sound on yours.
 

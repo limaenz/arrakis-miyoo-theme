@@ -7,6 +7,7 @@ import pytest
 from PIL import Image, ImageFont
 from validate import USUAL, color, contrast, luma
 
+from arrakis import plates
 from arrakis.devices import APPS, CONSOLES
 
 
@@ -50,10 +51,28 @@ def test_selected_text_is_readable_in_redonion_apps(theme):
         assert contrast(used, bar) >= 4.5
 
 
-def test_editions_marked_for_stock_onion_work_there(theme):
-    """Stock Onion ignores list.selectedcolor."""
-    worst = min(contrast(color(theme.config["list"]["color"]), c) for c in bar_colors(theme))
-    assert (worst >= 4.5) == theme.edition["stock_onion"]
+def test_selected_text_is_readable_on_stock_onion(theme):
+    """Stock Onion ignores list.selectedcolor and keeps list.color."""
+    assert min(contrast(color(theme.config["list"]["color"]), c) for c in bar_colors(theme)) >= 4.5
+
+
+def test_selected_row_stands_out(theme):
+    """The bar fades to the right, so its bright left edge has to do the work, also over the brightest row."""
+    page = np.asarray(Image.open(theme.file("skin", "background.png")).convert("RGB").rotate(180)).astype(float)[60:420, :200]
+    bar = np.asarray(picture(theme, "bg-list-s").convert("RGB")).astype(float)
+    assert np.abs(bar[30, 0:3] - color(theme.colors["accent"])).max() <= 1, "no bright edge"
+    area = page.reshape(-1, 3)
+    bright = area[np.argsort(area @ plates.LUMA)[-len(area) // 1000:]].mean(0)
+    assert contrast(color(theme.colors["accent"]), bright) >= 3
+
+
+def test_home_labels_are_readable_on_the_photographs(theme):
+    """The menu writes the names over the lower part of the cards."""
+    for name in ("recent", "favorite", "game", "retroarch", "app", "setting"):
+        for state, key, least in (("f", "selectedcolor", 4.5), ("n", "color", 4.5)):
+            area = np.asarray(picture(theme, f"ic-{name}-{state}").convert("RGB")).astype(float)[214:238, 20:136].reshape(-1, 3)
+            bright = area[np.argsort(area @ [.2126, .7152, .0722])[-len(area) // 50:]].mean(0)
+            assert contrast(color(theme.config["grid"][key]), bright) >= least, (name, state)
 
 
 def test_dialog_and_buttons_are_readable(theme):
@@ -77,11 +96,9 @@ def test_a_selection_bar_exists_for_every_row_count(theme):
 
 
 def test_background_is_stored_upside_down(theme):
-    """The ground, brighter than the sky, must be at the top of the file."""
-    if theme.edition["scene"] == "industrial":
-        pytest.skip("no bright ground in this scene")
-    im = np.asarray(picture(theme, "background").convert("L")).astype(float)
-    assert im[:100].mean() > im[-100:].mean()
+    stored = np.asarray(picture(theme, "background").convert("L")).astype(float)
+    upright = plates.background(theme.edition) @ plates.LUMA
+    assert np.abs(stored[::-1, ::-1] - upright).mean() < 2 < np.abs(stored - upright).mean()
 
 
 def test_focus_is_unmistakable(theme):
@@ -153,3 +170,13 @@ def test_nothing_is_left_blank(theme):
             if f.endswith(".png") and f[:-4] not in empty_on_purpose:
                 im = Image.open(os.path.join(directory, f)).convert("RGBA")
                 assert im.getchannel("A").getextrema()[1] > 200, f
+
+
+def test_every_look_has_every_photograph():
+    from arrakis.skin import CARDS
+    for look in plates.LOOKS:
+        for name in ("boot", "off", "save", "background"):
+            assert plates.plate(look, name).shape == (480, 640, 3), (look, name)
+        for name in CARDS:
+            h, w = plates.plate(look, name).shape[:2]
+            assert h >= 480 and w >= 264, (look, name)

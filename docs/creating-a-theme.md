@@ -44,7 +44,7 @@ tools/preview.sh "dist/My Theme by Your Name" out
 
 1. **Say the idea in one sentence**, then choose the colours: background, panel, text, muted text, selection and accent.
 2. **Change only the colours first** and look at the preview. That already gives a different theme.
-3. **Then change shapes:** glyphs in [glyphs.py](../arrakis/glyphs.py), cards and bars in [skin.py](../arrakis/skin.py), places in [scenes.py](../arrakis/scenes.py).
+3. **Then change shapes:** glyphs in [glyphs.py](../arrakis/glyphs.py), cards and bars in [skin.py](../arrakis/skin.py), photographs in [plates](../arrakis/plates).
 4. **Then sound:** [audio.py](../arrakis/audio.py), or your own files.
 5. **Look at all 12 screens.** Problems are rarely on the home screen: check the dialog, the context menu, ten rows, the cover and the languages.
 6. **Validate, pack and try it on a device.**
@@ -54,13 +54,12 @@ An edition file accepts:
 | Key | Values |
 |---|---|
 | `name`, `description`, `wordmark` | Text; `wordmark` is the lettering on the boot and home screens, two words at most |
-| `scene` | `desert`, `night`, `industrial` |
-| `charging` | `maw`, `breach`, `eclipse` |
-| `music` | `caravan`, `moons`, `foundry` |
+| `plates` | The set of photographs: `arrakis`, `night`, `giedi-prime`, `new-arrakeen`, or a folder you add to `arrakis/plates` |
+| `charging` | `worm` (needs `charging00` to `charging23` in the plates), `eclipse` |
+| `music` | `caravan`, `moons`, `foundry`, `throne` |
 | `click` | `thumper`, `drop`, `anvil` |
-| `stock_onion` | `true` if the selection bar is dark enough for `text`; a test checks it |
-| `background_level` | 0 to 1, optional: how strong the landscape is behind the lists |
-| `colors` | 18 colours as `#RRGGBB` |
+| `background_level` | Optional: brightness of the lightest part of the page behind the lists, 0 to 255; 80 if absent |
+| `colors` | 14 colours as `#RRGGBB` |
 
 To work with pictures instead of code, start from the official [Blueprint](https://github.com/OnionUI/Themes/tree/main/themes/Blueprint%20by%20Aemiii91).
 

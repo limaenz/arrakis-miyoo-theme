@@ -45,8 +45,8 @@ def main(author="limaenz"):
         art = [Image.open(os.path.join(theme, "icons", "app", n + ".png")) for n in APPS]
         sheet(art, 14, (74, 74), 14, edition["colors"]["background"]).save(os.path.join(target, "apps.webp"), quality=90)
         hero += [(events[0], events[1], shots[0])]
-    order = [hero[1], hero[0], hero[2]]  # Arrakis first
-    sheet([p for column in zip(*order) for p in column], 3, (480, 360)).save(os.path.join(IMAGES, "hero.webp"), quality=88)
+    order = [hero[1], hero[0], hero[2], hero[3]]  # Arrakis first
+    sheet([p for column in zip(*order) for p in column], 4, (400, 300)).save(os.path.join(IMAGES, "hero.webp"), quality=88)
 
 
 if __name__ == "__main__":

@@ -1,18 +1,15 @@
 {
   "name": "Giedi Prime",
-  "description": "Brutalist black and white under a black sun. For RedOnion.",
+  "description": "Infrared: white stone under a black sun. For RedOnion and stock Onion.",
   "wordmark": "GIEDI PRIME",
-  "scene": "industrial",
+  "plates": "giedi-prime",
   "charging": "eclipse",
   "music": "foundry",
   "click": "anvil",
-  "stock_onion": false,
   "colors": {
-    "ink": "#050505", "background": "#101011", "bar": "#080808", "panel": "#242426", "border": "#5A5A5E",
-    "text": "#F2F2F2", "muted": "#ABABAF",
-    "selection": "#F4F4F4", "selection_end": "#CFCFD2", "selection_text": "#0A0A0A",
-    "accent": "#FFFFFF", "accent_text": "#0A0A0A", "danger": "#E03A3E",
-    "sky_top": "#2A2A2C", "sky_low": "#BDBDC0", "sun": "#FFFFFF",
-    "sand_lit": "#9A9A9E", "sand_dark": "#29292B"
+    "ink": "#000000", "background": "#0C0C0C", "bar": "#000000", "panel": "#141414", "border": "#6A6A6A",
+    "text": "#F4F4F4", "muted": "#A8A8A8",
+    "selection": "#4C4C4C", "selection_end": "#141414", "selection_text": "#FFFFFF",
+    "accent": "#FFFFFF", "accent_text": "#000000", "danger": "#FF6B62", "stone": "#A2A2A2"
   }
 }

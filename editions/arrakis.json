@@ -1,18 +1,15 @@
 {
   "name": "Arrakis",
-  "description": "Dusk over the deep desert: spice, bone and Ibad blue. For RedOnion.",
+  "description": "Low sun over the open desert. For RedOnion and stock Onion.",
   "wordmark": "ARRAKIS",
-  "scene": "desert",
-  "charging": "maw",
+  "plates": "arrakis",
+  "charging": "worm",
   "music": "caravan",
   "click": "thumper",
-  "stock_onion": false,
   "colors": {
-    "ink": "#120B07", "background": "#1B120C", "bar": "#130C08", "panel": "#33241A", "border": "#6B4C33",
-    "text": "#F4E6CB", "muted": "#C4A883",
-    "selection": "#F7C077", "selection_end": "#EFAE5C", "selection_text": "#1A0F08",
-    "accent": "#4DB2FF", "accent_text": "#071521", "danger": "#E5533D",
-    "sky_top": "#2A1710", "sky_low": "#C8743A", "sun": "#FFD9A0",
-    "sand_lit": "#E0A062", "sand_dark": "#5A3322"
+    "ink": "#0B0806", "background": "#1A130D", "bar": "#0A0705", "panel": "#1C1510", "border": "#6E5A46",
+    "text": "#F3E9DA", "muted": "#B9A791",
+    "selection": "#5A4129", "selection_end": "#1E150E", "selection_text": "#FFFFFF",
+    "accent": "#E8B77C", "accent_text": "#1A0F06", "danger": "#F0705A", "stone": "#B4977A"
   }
 }

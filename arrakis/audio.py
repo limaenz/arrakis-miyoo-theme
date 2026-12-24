@@ -87,6 +87,16 @@ class Track:
         return sum(g * np.sin(2 * np.pi * pitch * r * t) * np.exp(-t * d)
                    for r, g, d in ((1, 1, 2.2), (2.76, .6, 3.4), (5.4, .4, 5), (8.93, .22, 8))) * np.clip(t / .001, 0, 1) * .4
 
+    def brass(self, pitch, length, swell=.45):
+        """A low horn section: it opens as it grows louder. Three players, never quite in tune."""
+        t = np.arange(int(length * RATE)) / RATE
+        push = np.sin(np.pi * np.clip(t / length, 0, 1) ** swell) ** 1.6
+        out = np.zeros(len(t))
+        for detune in (.996, 1, 1.0045):
+            for h in range(1, 15):
+                out += np.exp(-h * (.62 - .42 * push)) * np.sin(2 * np.pi * pitch * detune * h * t + h * detune * 9)
+        return np.tanh(1.6 * out / np.abs(out).max()) * push
+
     def water(self, pitch):
         t = np.arange(int(.5 * RATE)) / RATE
         return np.sin(2 * np.pi * (pitch * t + pitch * .9 * t * t)) * np.exp(-t * 15) * np.clip(t / .002, 0, 1)
@@ -177,7 +187,24 @@ def foundry():
     return tr.mix(room=2.8)
 
 
-TRACKS = {"caravan": caravan, "moons": moons, "foundry": foundry}
+def throne():
+    """New Arrakeen: horns under a high roof, a slow drum, and a voice that does not belong to the court."""
+    tr = Track(66, 10207)
+    root = 110.0
+    t = np.arange(tr.n) / RATE
+    tr.add(0, tr.chant(root / 2, tr.seconds, 19), .30, .4)
+    tr.add(0, tr.noise(66, 250, 800) * (.5 + .5 * np.sin(2 * np.pi * t / 16.5 - 1.2)) ** 2, .10, .4)
+    for at, chord, length in ((5, (0, 4), 8), (14, (0, 4, 7), 9), (25, (1, 5), 8), (34, (0, 4, 7), 10), (46, (1, 5, 8), 8), (54.5, (0, 4), 8)):
+        for d in chord:
+            tr.add(at, tr.brass(tone(root, d), length), .24, .45)
+        tr.add(at + length * .42, tr.drum(True), .8, .7)
+        tr.add(at + length * .42 + .34, tr.drum(True), .4, .5)
+    for at, line, length in ((10, ((0, 7), (1.4, 8), (2.2, 7), (4, 5)), 7), (29.5, ((0, 9), (1.8, 8), (3, 7)), 7), (42, ((0, 5), (1.1, 4), (2.6, 2), (4, 1), (5.4, 0)), 9)):
+        tr.add(at, tr.voice([(b, tone(root * 2, d)) for b, d in line], length, AH, breath=.08), .34, .7)
+    return tr.mix(room=3.6)
+
+
+TRACKS = {"caravan": caravan, "moons": moons, "foundry": foundry, "throne": throne}
 
 
 # --------------------------------------------------------- navigation sounds

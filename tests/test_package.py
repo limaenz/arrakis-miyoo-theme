@@ -30,7 +30,7 @@ def test_validator_accepts_it(theme):
 
 
 def test_it_is_small(theme):
-    assert os.path.getsize(theme.zip) < 8 * 2**20
+    assert os.path.getsize(theme.zip) < 12 * 2**20
     assert validate(theme.path)[0][1].memory < 16 * 2**20, "half of what the menu allows"
 
 
@@ -97,7 +97,7 @@ def test_unsafe_author_names_are_refused(author):
 
 @pytest.mark.parametrize("change,message", [
     (lambda e: e["colors"].pop("accent"), "missing colour accent"), (lambda e: e["colors"].update(text="red"), "must be #RRGGBB"),
-    (lambda e: e.update(scene="ocean"), "scene must be"), (lambda e: e.update(music="ost"), "music must be"), (lambda e: e.pop("name"), "missing name")])
+    (lambda e: e.update(plates="ocean"), "plates must be"), (lambda e: e.update(music="ost"), "music must be"), (lambda e: e.pop("name"), "missing name")])
 def test_bad_editions_are_explained(tmp_path, change, message):
     with open(os.path.join(HERE, "editions", "arrakis.json")) as f:
         edition = json.load(f)

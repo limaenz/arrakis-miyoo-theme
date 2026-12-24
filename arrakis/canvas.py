@@ -43,18 +43,6 @@ def gradient(w, h, start, end, horizontal=False):
     return to_image(grid).convert("RGBA")
 
 
-def chamfer(box, cuts):
-    """Rectangle with straight-cut corners; cuts = (top-left, top-right, bottom-right, bottom-left)."""
-    x0, y0, x1, y1 = box
-    a, b, c, d = cuts
-    points = [(x0 + a, y0), (x1 - b, y0), (x1, y0 + b), (x1, y1 - c), (x1 - c, y1), (x0 + d, y1), (x0, y1 - d), (x0, y0 + a)]
-    return [p for i, p in enumerate(points) if p != points[i - 1]]
-
-
-def hexagon(cx, cy, r):
-    return [(cx + r * math.sin(k * math.pi / 3), cy - r * math.cos(k * math.pi / 3)) for k in range(6)]
-
-
 def mask(w, h, points):
     """Antialiased coverage of a polygon."""
     im = Image.new("L", (w * S, h * S))
@@ -104,8 +92,18 @@ def paste(im, art, cx, cy):
     return im
 
 
+def rounded(w, h, box, r, fill=None, outline=None, width=2):
+    """Rounded rectangle, antialiased."""
+    im = Image.new("RGBA", (w * S, h * S), rgba(fill or outline)[:3] + (0,))
+    ImageDraw.Draw(im).rounded_rectangle([v * S - (i > 1) for i, v in enumerate(box)], r * S, fill=rgba(fill) if fill else None,
+                                         outline=rgba(outline) if outline else None, width=round(width * S))
+    return im.resize((w, h), Image.LANCZOS)
+
+
 class Pen:
-    """Draws one glyph on a unit square: coordinates run from 0 to 1."""
+    """Draws one glyph on a unit square: coordinates run from 0 to 1. Lines are thinned to LINE of their nominal width."""
+
+    LINE = .74
 
     def __init__(self, size, color):
         self.t, self.color = size * S, rgba(color)
@@ -117,20 +115,20 @@ class Pen:
 
     def line(self, *points, w=.08):
         points = [(x * self.t, y * self.t) for x, y in points]
-        self.d.line(points, fill=self.color, width=round(w * self.t), joint="curve")
-        r = w * self.t / 2
+        self.d.line(points, fill=self.color, width=round(w * self.LINE * self.t), joint="curve")
+        r = w * self.LINE * self.t / 2
         for x, y in points:
             self.d.ellipse((x - r, y - r, x + r, y + r), fill=self.color)
 
     def circle(self, x, y, r, w=None):
-        self.d.ellipse(self._box(x, y, r), fill=None if w else self.color, outline=self.color, width=round((w or 0) * self.t))
+        self.d.ellipse(self._box(x, y, r), fill=None if w else self.color, outline=self.color, width=round((w or 0) * self.LINE * self.t))
 
     def arc(self, x, y, r, start, end, w=.08):
-        self.d.arc(self._box(x, y, r), start, end, fill=self.color, width=round(w * self.t))
+        self.d.arc(self._box(x, y, r), start, end, fill=self.color, width=round(w * self.LINE * self.t))
 
     def rect(self, x0, y0, x1, y1, r=.05, w=None):
         self.d.rounded_rectangle([v * self.t for v in (x0, y0, x1, y1)], r * self.t, fill=None if w else self.color,
-                                 outline=self.color, width=round((w or 0) * self.t))
+                                 outline=self.color, width=round((w or 0) * self.LINE * self.t))
 
     def poly(self, *points):
         self.d.polygon([(x * self.t, y * self.t) for x, y in points], fill=self.color)

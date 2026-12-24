@@ -22,13 +22,12 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from arrakis import __version__, audio, motion, skin  # noqa: E402
+from arrakis import __version__, audio, motion, plates, skin  # noqa: E402
 from arrakis.config import DISPLAY, TEXT, theme_config  # noqa: E402
 
 FONTS = os.path.join(HERE, "arrakis", "fonts")
 COLORS = {"ink", "background", "bar", "panel", "border", "text", "muted", "selection", "selection_end", "selection_text", "accent",
-          "accent_text", "danger", "sky_top", "sky_low", "sun", "sand_lit", "sand_dark"}
-SCENES = {"desert", "night", "industrial"}
+          "accent_text", "danger", "stone"}
 
 
 def safe_name(text):
@@ -43,7 +42,7 @@ def load_edition(path):
         edition = json.load(f)
     problems = [f"missing colour {k}" for k in sorted(COLORS - edition.get("colors", {}).keys())]
     problems += [f"{k} must be #RRGGBB, not {v!r}" for k, v in edition.get("colors", {}).items() if not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(v))]
-    for key, allowed in (("scene", SCENES), ("charging", motion.STYLES), ("music", audio.TRACKS), ("click", ("thumper", "drop", "anvil"))):
+    for key, allowed in (("plates", plates.LOOKS), ("charging", motion.STYLES), ("music", audio.TRACKS), ("click", ("thumper", "drop", "anvil"))):
         if edition.get(key) not in allowed:
             problems.append(f"{key} must be one of {', '.join(sorted(allowed))}")
     for key in ("name", "description", "wordmark"):
@@ -51,7 +50,6 @@ def load_edition(path):
             problems.append(f"missing {key}")
     if problems:
         raise SystemExit(f"{path}: " + "; ".join(problems))
-    edition.setdefault("stock_onion", False)
     return edition
 
 
