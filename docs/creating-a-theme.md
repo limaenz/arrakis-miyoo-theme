@@ -57,8 +57,8 @@ An edition file accepts:
 | `name`, `description`, `wordmark` | Text; `wordmark` is the lettering on the boot and home screens, two words at most |
 | `plates` | The set of photographs: `arrakis`, `night`, `giedi-prime`, `new-arrakeen`, `caladan`, or a folder you add to `arrakis/plates` |
 | `charging` | `worm` (needs `charging00` to `charging23` in the plates), `moons`, `eclipse`, `spice`, `rings` |
-| `music` | `caravan`, `moons`, `foundry`, `throne`, `tides` |
-| `click` | `thumper`, `drop`, `anvil` |
+| `music` | `sea-of-sand`, `caravan`, `moons`, `foundry`, `throne`, `tides` |
+| `click` | `latch`, `thumper`, `drop`, `anvil` |
 | `background_level` | Optional: brightness of the lightest part of the page behind the lists, 0 to 255; 68 if absent |
 | `colors` | 14 colours as `#RRGGBB` |
 
@@ -164,8 +164,8 @@ The screen is 640x480: title from y 0 to 59, list from 60 to 419, footer from 42
 | `bg-list-s_N` | 640 x (360 ÷ N) | Bar for N rows, RedOnion only |
 | `bg-game-item-n`, `-f` | 154x170 | Cell of the console grid |
 | `bg-ra-list-item` | 214x120 | Selection in Expert |
-| `bg-pop-menu-1` to `-6` | 385 x (60N + 10) | Context menu |
-| `bg-list-popup-s` | 385x60 | Its selection, RedOnion only |
+| `bg-pop-menu-1` to `-6` | 385 x (60N) | Context menu with N rows and a 2 px frame |
+| `bg-list-popup-s` | 385x60 | RedOnion draws the selection over the panel at x = 0, y = 60 × row (starting at zero). Keep 5 px transparent on all sides. |
 | `pop-bg` | 640x330 | Classic dialog |
 | `preview-bg` | 250x420 | Behind the cover |
 | `icon-A-54`, `icon-B-54` | **32x32** | Despite the "54" |

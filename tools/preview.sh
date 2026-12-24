@@ -1,7 +1,7 @@
 #!/bin/bash
 # Render a theme on a PC with RedOnion 4.6.1's own menu code (Open MainUI 1.2.1).
 #
-#   tools/preview.sh "dist/Arrakis by limaenz" out/arrakis
+#   tools/preview.sh "dist/Arrakis by limaenz" out/arrakis [--gallery|--edges]
 #
 # Needs podman or docker, git, and python3 with Pillow. The first run downloads and compiles the menu into
 # ~/.cache/miyoo-preview; later runs take seconds. The menu (GPL-3.0) is fetched, not bundled with this project.
@@ -37,13 +37,13 @@ run() { $engine run -i --rm --network none --security-opt label=disable -e SDL_V
 
 # a pretend card, made again every time
 card=$(mktemp -d "$cache/card.XXXXXX"); trap 'rm -rf "$card"' EXIT
-python3 "$here/preview_card.py" "$card" "$cache/redonion/static/build" "$theme"
+python3 "$here/preview_card.py" "$card" "$cache/redonion/static/build" "$theme" "${3:-}"
 
 run -e THEME="$name" -v "$cache/menu:/src:ro" -v "$card:/mnt/SDCARD:ro" -v "$card:/base:ro" -v "$out:/out" "$image" bash /base/run.sh
 cd "$out"
 if compgen -G '*.failed' >/dev/null; then echo "these screens did not render: $(echo *.failed)" >&2; exit 1; fi
-python3 - <<'P'
-import glob, os
+python3 - "${3:-}" <<'P'
+import glob, os, sys
 from PIL import Image
 shots = []
 for path in sorted(glob.glob("[01][0-9]-*.bmp")):
@@ -55,6 +55,10 @@ sheet = Image.new("RGB", (3 * 492, -(-len(shots) // 3) * 372), "#202020")
 for i, im in enumerate(shots):
     sheet.paste(im.resize((480, 360), Image.LANCZOS), (6 + i % 3 * 492, 6 + i // 3 * 372))
 sheet.save("all.png")
-shots[0].resize((480, 360), Image.LANCZOS).save("preview.png", optimize=True)
+if sys.argv[1] != "--edges":
+    shots[0].resize((480, 360), Image.LANCZOS).save("preview.png", optimize=True)
 print(len(shots), "screens in", os.getcwd())
 P
+if [ "${3:-}" = --gallery ]; then
+  python3 "$here/gallery.py" "$theme" "$out"
+fi

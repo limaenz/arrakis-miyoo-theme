@@ -1,15 +1,16 @@
 {
   "name": "Arrakis",
-  "description": "Low sun over the open desert. For RedOnion and stock Onion.",
+  "description": "Dust, shadow and desert stone. For RedOnion and stock Onion.",
   "wordmark": "ARRAKIS",
   "plates": "arrakis",
   "charging": "worm",
-  "music": "caravan",
-  "click": "thumper",
+  "music": "sea-of-sand",
+  "click": "latch",
+  "background_level": 46,
   "colors": {
-    "ink": "#0B0806", "background": "#1A130D", "bar": "#0A0705", "panel": "#1C1510", "border": "#6E5A46",
-    "text": "#F3E9DA", "muted": "#C4B39D",
-    "selection": "#5A4129", "selection_end": "#1E150E", "selection_text": "#FFFFFF",
-    "accent": "#E8B77C", "accent_text": "#1A0F06", "danger": "#F0705A", "stone": "#B4977A"
+    "ink": "#100F0E", "background": "#11100F", "bar": "#0B0B0A", "panel": "#201F1D", "border": "#6C6050",
+    "text": "#EDE8DF", "muted": "#BDB6AB",
+    "selection": "#484034", "selection_end": "#1B1917", "selection_text": "#FAF7F0",
+    "accent": "#D5BC94", "accent_text": "#161411", "danger": "#E2846D", "stone": "#AC9B84"
   }
 }

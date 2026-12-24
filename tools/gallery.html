@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@NAME@ · Miyoo Mini Plus</title>
+<style>
+:root{color-scheme:dark;background:#0b0b0a;color:#ede8df;font:16px system-ui,sans-serif}
+body{margin:0 auto;max-width:640px;padding:clamp(10px,3vw,28px)}
+header,nav,footer{display:flex;align-items:center;gap:10px}
+header,footer{justify-content:space-between;flex-wrap:wrap;font-size:14px;color:#bdb6ab}
+h1{font:500 15px system-ui;letter-spacing:.26em;text-transform:uppercase;color:#d5bc94}
+img{display:block;width:100%;aspect-ratio:4/3;background:black;outline:1px solid #484034;margin:14px 0}
+button,select{font:inherit;background:#201f1d;border:1px solid #6c6050;border-radius:8px;min-height:44px;color:inherit;padding:0 12px;min-width:0}
+button{cursor:pointer;font-size:20px;min-width:46px}
+select{flex:1}
+output{color:#bdb6ab;font:13px monospace}
+:focus-visible{outline:2px solid #d5bc94;outline-offset:2px}
+footer{margin-top:20px}input{accent-color:#d5bc94}audio[controls]{width:100%;margin-top:12px}
+@media(hover:hover) and (pointer:fine){button:hover,select:hover{border-color:#d5bc94}}
+.cues{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(136px,100%),1fr));gap:6px;margin-top:10px}
+.cues button{display:flex;align-items:center;gap:8px;font-size:13px;text-align:left;line-height:1.25}
+.cues time{color:#d5bc94;font:12px monospace}
+.cues [aria-current]{border-color:#d5bc94;background:#352f27}
+@media(max-width:400px){output{display:none}nav{gap:6px}body{padding:10px}select{padding:0 6px}}
+</style>
+<header><h1>@NAME@</h1> Miyoo Mini Plus · RedOnion 4.6.1</header>
+<img alt="Home" width="640" style="height:auto">
+<nav aria-label="Preview screens">
+<button id="previous" aria-label="Previous screen">←</button>
+<select aria-label="Screen"></select>
+<output aria-live="polite"></output>
+<button id="next" aria-label="Next screen">→</button>
+</nav>
+<footer><label><input type="checkbox" id="sounds"> Menu clicks</label>
+<label><input type="checkbox" id="reduced"> Reduce motion</label></footer>
+<audio controls loop aria-label="Theme music" src="@BGM@"></audio>
+@CHAPTERS@
+<audio id="click" src="@CLICK@"></audio>
+<script>
+const screens = @SCREENS@;
+const pick = document.querySelector('select'), image = document.querySelector('img');
+const motion = document.querySelector('#reduced'), tick = document.querySelector('#click');
+const music = document.querySelector('audio[controls]');
+const cues = [...document.querySelectorAll('.cues button')];
+for (const cue of cues) cue.onclick = () => {
+  music.currentTime = Number(cue.dataset.start);
+  music.play().catch(() => {});
+};
+if (cues.length) music.ontimeupdate = () => {
+  const current = cues.filter(cue => +cue.dataset.start <= music.currentTime).pop();
+  for (const cue of cues) {
+    if (cue === current) cue.setAttribute('aria-current', 'time');
+    else cue.removeAttribute('aria-current');
+  }
+};
+motion.checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
+for (const [label] of screens) pick.add(new Option(label));
+function show(index, click = true) {
+  const i = (index + screens.length) % screens.length;
+  const [label, picture] = screens[i];
+  pick.selectedIndex = i;
+  image.alt = label;
+  image.src = motion.checked && label === 'Charging' ? '@STILL@'
+    : motion.checked && label === 'Carousel slide' ? screens.find(([name]) => name === 'Carousel still')[1] : picture;
+  document.querySelector('output').textContent = (i + 1) + ' / ' + screens.length;
+  if (click && document.querySelector('#sounds').checked) {
+    tick.currentTime = 0;
+    tick.play().catch(() => {});
+  }
+}
+pick.onchange = () => show(pick.selectedIndex);
+motion.onchange = () => show(pick.selectedIndex, false);
+document.querySelector('#previous').onclick = () => show(pick.selectedIndex - 1);
+document.querySelector('#next').onclick = () => show(pick.selectedIndex + 1);
+document.addEventListener('keydown', event => {
+  if (event.target.matches('select,audio,input')) return;
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    show(pick.selectedIndex + (event.key === 'ArrowLeft' ? -1 : 1));
+  }
+});
+show(0, false);
+</script>
+</html>

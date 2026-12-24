@@ -19,10 +19,9 @@ SIZE = (588, 780)
 
 def write_maps():
     from arrakis import machines
-    font = os.path.join(os.path.dirname(HERE), "arrakis", "fonts", "ArrakisDisplay.ttf")
     os.makedirs(WORK, exist_ok=True)
     for name in (*machines.CONSOLES, *machines.EXTRA):
-        level, glow = machines.draw(name, font, K)
+        level, glow = machines.draw(name, lettering=True, k=K)
         np.savez_compressed(os.path.join(WORK, f"map-{name}.npz"), level=level.astype("f2"), glow=glow.astype("f2"))
     print(len(machines.CONSOLES) + len(machines.EXTRA), "maps")
 

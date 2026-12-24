@@ -1,0 +1,387 @@
+diff -ruN stock/src/app/app_context.h srcdir/src/app/app_context.h
+--- stock/src/app/app_context.h	2026-12-19 19:13:00.000000000 -0300
++++ srcdir/src/app/app_context.h	2026-12-24 10:46:50.740861911 -0300
+@@ -240,6 +240,8 @@
+     /* The last full frame drew the Games or Expert console grid. */
+     bool systems_drawn;
+     Uint32 active_at, presented_at;
++    Uint32 slide_frame_at; /* Start of composition, not the end of the previous flip. */
++    bool slide_presented; /* Last frame was a plain sliding carousel. */
+     Uint32 last_screen_present_at; /* Every present, including partial video/row updates. */
+     bool carousel_frame_pending;   /* A change waiting for the next carousel frame deadline. */
+     /* A console list row picture read but not yet drawn, held for the rest
+diff -ruN stock/src/app/loop.c srcdir/src/app/loop.c
+--- stock/src/app/loop.c	2026-12-19 19:13:00.000000000 -0300
++++ srcdir/src/app/loop.c	2026-12-24 10:46:50.747467495 -0300
+@@ -657,7 +657,18 @@
+     }
+     /* A coalesced Carousel update must still repaint at its deadline even
+      * if the user stops pressing keys before another input event arrives. */
+-    if (ui->carousel_frame_pending) {
++    bool sliding = mainui_menu_carousel_sliding(&ui->menu_view) && mainui_fast_slide(ui);
++    if (sliding) {
++        Sint32 due = (Sint32)(ui->slide_frame_at + MAINUI_SLIDE_FRAME_MS - now);
++        Sint32 finish = (Sint32)(ui->menu_view.slide_start + ui->console_view.duration_ms - now);
++        if (finish < due) {
++            due = finish;
++        }
++        if (due < interval) {
++            interval = due > 0 ? due : 1;
++        }
++    }
++    else if (ui->carousel_frame_pending) {
+         Sint32 due = (Sint32)(ui->last_screen_present_at + MAINUI_MARQUEE_FRAME_MS - now);
+         if (due <= 0) {
+             due = 1;
+@@ -766,14 +777,17 @@
+ /* Without the SDL timer, SDL_WaitEvent would block until input arrives and
+  * battery and Wi-Fi checks and idle repaints would stop. Wait on a deadline instead
+  * and post the tick ourselves; the timer is retried on the next wait. */
+-static void deadline_wait(MainUIApp *ui, SDL_Event *event, int interval)
++static void deadline_wait(MainUIApp *ui, SDL_Event *event, int interval, bool slide)
+ {
+-    if (!ui->timer_failure_logged) {
++    if (!slide && !ui->timer_failure_logged) {
+         fprintf(stderr, "SDL_AddTimer failed (%s); waking on a %d ms deadline\n", SDL_GetError(),
+                 interval);
+         ui->timer_failure_logged = true;
+     }
+     Uint32 deadline = SDL_GetTicks() + (Uint32)interval;
++    if (slide && (Sint32)(ui->slide_frame_at + MAINUI_SLIDE_FRAME_MS - deadline) < 0) {
++        deadline = ui->slide_frame_at + MAINUI_SLIDE_FRAME_MS;
++    }
+     for (;;) {
+         if (SDL_PollEvent(event)) {
+             return;
+@@ -795,14 +809,15 @@
+     /* Paced frames only while the title moves; the scroll delay uses the normal
+      * wait, so maintenance keeps running however long the delay is. */
+     bool paced = !ui->input_script && mainui_marquee_moving(ui, SDL_GetTicks());
+-    if (ui->timer && (paced || ui->timer_interval != interval)) {
++    bool slide = mainui_menu_carousel_sliding(&ui->menu_view) && mainui_fast_slide(ui);
++    if (ui->timer && (slide || paced || ui->timer_interval != interval)) {
+         SDL_RemoveTimer(ui->timer);
+         ui->timer = NULL;
+     }
+     if (!paced) {
+         ui->marquee_paced = false;
+     }
+-    if (!ui->timer && !paced) {
++    if (!ui->timer && !paced && !slide) {
+         ui->timer_interval = interval;
+         ui->timer = add_timer((Uint32)interval);
+     }
+@@ -880,7 +895,7 @@
+         event->type = SDL_USEREVENT;
+     }
+     else if (!ui->timer) {
+-        deadline_wait(ui, event, interval);
++        deadline_wait(ui, event, interval, slide);
+     }
+     else if (!SDL_WaitEvent(event)) {
+         ui->status = 4;
+diff -ruN stock/src/app/render.c srcdir/src/app/render.c
+--- stock/src/app/render.c	2026-12-19 19:13:00.000000000 -0300
++++ srcdir/src/app/render.c	2026-12-24 10:54:50.488602041 -0300
+@@ -599,6 +599,18 @@
+     return shown;
+ }
+ 
++bool mainui_fast_slide(const MainUIApp *ui)
++{
++    return ui->real_device && !ui->input_script && !ui->snapshot && ui->console_view.slide &&
++           !ui->console_view.vsync && ui->systems_drawn && ui->menu_view.carousel_revealed &&
++           ui->catalog && !ui->catalog->depth && !ui->library && !ui->home && !ui->apps &&
++           !ui->settings_open && !ui->settings_page.open && !ui->language_open &&
++           !ui->catalog_job.thread && !ui->details.open && !ui->name_input.open &&
++           !ui->app_info.open && !ui->search_keyboard && !ui->letter_jump.active &&
++           !ui->launch_pending && !ui->context_open && ui->confirmation < 0 &&
++           !*ui->message_title && mainui_console_mode(ui) == MAINUI_CONSOLE_CAROUSEL;
++}
++
+ bool mainui_carousel_frame_deferred(MainUIApp *ui, Uint32 now)
+ {
+     /* Skip composition, not input handling. Only pace a carousel already on
+@@ -611,6 +623,14 @@
+         ui->carousel_frame_pending = false;
+         return false;
+     }
++    if (mainui_fast_slide(ui)) {
++        /* Start a direction change immediately. Coalesce only intermediate
++         * updates, never the final resting frame or a foreground action. */
++        bool same = ui->slide_presented && ui->menu_view.slid_to == ui->view.selected;
++        ui->carousel_frame_pending = same && now - ui->slide_frame_at < MAINUI_SLIDE_FRAME_MS &&
++            (Sint32)(now - ui->menu_view.slide_start) < ui->console_view.duration_ms;
++        return ui->carousel_frame_pending;
++    }
+     if ((Sint32)(now - ui->last_screen_present_at) < MAINUI_MARQUEE_FRAME_MS) {
+         ui->carousel_frame_pending = true;
+         return true;
+@@ -1676,7 +1696,22 @@
+ 
+ static bool draw_full_frame(MainUIApp *ui)
+ {
+-    if (!compose_full_frame(ui)) {
++    MainUIMenuView *view = &ui->menu_view;
++    bool fast = mainui_fast_slide(ui);
++    view->fast_slide = fast;
++    view->band_only = fast && !(ui->display->flags & SDL_DOUBLEBUF) && ui->slide_presented &&
++                      view->slid_to == ui->view.selected &&
++                      view->carousel_catalog == ui->catalog &&
++                      view->carousel_entries == ui->catalog->pages[0].entries &&
++                      view->carousel_total == ui->view.total &&
++                      idle_unchanged(ui, SDL_GetTicks(), IDLE_REPAINT_MS);
++    ui->slide_presented = false;
++    ui->slide_frame_at = SDL_GetTicks();
++    bool band_only = view->band_only;
++    bool composed = compose_full_frame(ui);
++    view->band_only = false;
++    view->fast_slide = false;
++    if (!composed) {
+         return false;
+     }
+     if (mainui_carousel_hold_frame(ui) || mainui_list_hold_frame(ui)) {
+@@ -1699,7 +1734,9 @@
+              ui->theme.wifi_address);
+     ui->presented_video = ui->list_video.frame != NULL;
+     ui->list_video.changed = false;
+-    present(ui, NULL, 0);
++    ui->slide_presented = fast && mainui_fast_slide(ui) && mainui_menu_carousel_sliding(view);
++    SDL_Rect band = {0, 60, 640, 360};
++    present(ui, band_only ? &band : NULL, band_only ? 1 : 0);
+     return true;
+ }
+ 
+diff -ruN stock/src/app/render.h srcdir/src/app/render.h
+--- stock/src/app/render.h	2026-12-19 19:13:00.000000000 -0300
++++ srcdir/src/app/render.h	2026-12-24 10:46:50.741092400 -0300
+@@ -3,6 +3,11 @@
+ #define MAINUI_RENDER_H
+ #include "app/app_context.h"
+ 
++/* SDL 1.2 sees a 10 ms kernel tick. Aim between ticks, leaving time to
++ * compose. A late renderer can immediately produce the next pose. */
++#define MAINUI_SLIDE_FRAME_MS 18
++bool mainui_fast_slide(const MainUIApp *ui);
++
+ /* JSON objects own the label strings; labels[] merely borrows them until
+  * close_list. The source buffer and all parsed records belong to this list.
+  */
+diff -ruN stock/src/ui/menu_view.c srcdir/src/ui/menu_view.c
+--- stock/src/ui/menu_view.c	2026-12-19 19:13:00.000000000 -0300
++++ srcdir/src/ui/menu_view.c	2026-12-24 10:54:50.487625073 -0300
+@@ -1435,6 +1435,83 @@
+     return bottom;
+ }
+ 
++/* Two independent 8-bit lanes fit in each product at weights 0..256. */
++static inline Uint32 blend_rgb(Uint32 a, Uint32 b, unsigned weight)
++{
++    const Uint32 rb = 0xff00ff, g = 0xff00;
++    return ((((a & rb) * (256 - weight) + (b & rb) * weight) >> 8) & rb) |
++           ((((a & g) * (256 - weight) + (b & g) * weight) >> 8) & g);
++}
++
++/* Sample pixel centres. For a reduction the right neighbour is always in
++ * range, except when an axis already has its full size. */
++static int poster_sample(int i, int source, int target)
++{
++    int offset = ((2 * i + 1) * source * 128) / target - 128;
++    return offset < (source - 1) * 256 ? offset : (source - 1) * 256 - 1;
++}
++
++/* Fuse scaling and opacity for the two moving opaque covers. No new
++ * surfaces or cache entries. Keep SDL's regular path for transparent art,
++ * other pixel formats, large artwork, and every settled frame. */
++static bool moving_poster(SDL_Surface *screen, MainUICarouselSlot *slot, int x, int y,
++                          int focus, int opacity, SDL_Color colour, int alpha, int pad)
++{
++    SDL_Surface *src = slot->icon, *small = slot->small;
++    if (!src || !small || src->w < 2 || src->h < 2 || src->w > 208 || src->h > 280 ||
++        small->w > src->w || small->h > src->h || SDL_MUSTLOCK(src) || SDL_MUSTLOCK(screen) ||
++        (src->flags & (SDL_SRCALPHA | SDL_SRCCOLORKEY)) || src->format->BytesPerPixel != 4 ||
++        screen->format->BytesPerPixel != 4 || screen->format->Amask ||
++        screen->format->Rmask != 0xff0000 || screen->format->Gmask != 0xff00 ||
++        screen->format->Bmask != 0xff || src->format->Rmask != screen->format->Rmask ||
++        src->format->Gmask != screen->format->Gmask || src->format->Bmask != screen->format->Bmask) {
++        return false;
++    }
++    int w = small->w + ((src->w - small->w) * focus + 500) / 1000;
++    int h = small->h + ((src->h - small->h) * focus + 500) / 1000;
++    int left = x - w / 2, top = y - h / 2;
++    SDL_Rect clip = screen->clip_rect;
++    if (left - pad < clip.x || left + w + pad > clip.x + clip.w ||
++        top - pad < clip.y || top + h + pad > clip.y + clip.h) {
++        return false;
++    }
++    int xs[208];
++    for (int i = 0; i < w; i++) {
++        xs[i] = poster_sample(i, src->w, w);
++    }
++    unsigned weight = (opacity * 1000 + (100 - opacity) * focus) * 256 / 100000;
++    Uint32 edge = SDL_MapRGB(screen->format, colour.r, colour.g, colour.b);
++    for (int j = -pad; j < h + pad; j++) {
++        Uint32 *dst = (Uint32 *)((Uint8 *)screen->pixels + (top + j) * screen->pitch) + left;
++        /* Cut the same three pixels from each corner as the resting border. */
++        if (pad && alpha) {
++            int dy = (j < h - 1 - j ? j : h - 1 - j) + pad;
++            int inset = dy == 0 ? 3 : dy < 3 ? 1 : 0;
++            int end = j < 0 || j >= h ? (w + 1) / 2 : 0;
++            for (int i = inset - pad; i < end; i++) {
++                unsigned fade = alpha * focus / 1000;
++                dst[i] = blend_rgb(dst[i], edge, fade);
++                if (i != w - 1 - i) {
++                    dst[w - 1 - i] = blend_rgb(dst[w - 1 - i], edge, fade);
++                }
++            }
++        }
++        if (j < 0 || j >= h) {
++            continue;
++        }
++        int sy = poster_sample(j, src->h, h);
++        Uint8 *row = (Uint8 *)src->pixels + (sy >> 8) * src->pitch;
++        Uint32 *a = (Uint32 *)row, *b = (Uint32 *)(row + src->pitch);
++        for (int i = 0; i < w; i++) {
++            int sx = xs[i] >> 8, fx = xs[i] & 255;
++            Uint32 pixel = blend_rgb(blend_rgb(a[sx], a[sx + 1], fx),
++                                     blend_rgb(b[sx], b[sx + 1], fx), sy & 255);
++            dst[i] = blend_rgb(dst[i], pixel, weight);
++        }
++    }
++    return true;
++}
++
+ bool mainui_menu_carousel_sliding(const MainUIMenuView *view)
+ {
+     return view->sliding && view->cached_start == MAINUI_MENU_VIEW_CAROUSEL;
+@@ -1469,7 +1546,20 @@
+                    lines * TTF_FontHeight(font) - 416;
+         cell_centre -= over > 0 ? over : 0;
+     }
+-    frame(theme, screen, expert, position->total ? position->selected + 1 : 0, position->total);
++    if (view->band_only) {
++        SDL_Rect band = {0, 60, 640, 360};
++        SDL_SetClipRect(screen, &band);
++        SDL_Surface *bg = theme->background;
++        if (!bg || bg->w < screen->w || bg->h < screen->h ||
++            (bg->flags & (SDL_SRCALPHA | SDL_SRCCOLORKEY))) {
++            SDL_FillRect(screen, NULL, SDL_MapRGB(screen->format, 24, 24, 24));
++        }
++        blit(screen, bg, 0, 0);
++        SDL_SetClipRect(screen, NULL);
++    }
++    else {
++        frame(theme, screen, expert, position->total ? position->selected + 1 : 0, position->total);
++    }
+     if (!position->total || position->selected < 0) {
+         mainui_draw_empty(screen, theme);
+         view->sliding = false;
+@@ -1479,7 +1569,17 @@
+     mainui_timing_finish("carousel-compose-ms", compose_start);
+     struct timespec slot_start = mainui_timing_start();
+     Uint32 slot_tick = SDL_GetTicks();
+-    carousel_slots(view, catalog, position, console, height);
++    /* The cache protects the visible slots. Rebind them on any change,
++     * including artwork still arriving from the worker. */
++    bool warm = view->band_only && view->carousel_height == height &&
++                view->carousel_scale == console->scale_unselected;
++    for (int k = 0; warm && k < MAINUI_CAROUSEL_SLOTS; k++) {
++        warm = view->carousel_visible[k] < 0 ||
++               (view->carousel[k].index == view->carousel_visible[k] && view->carousel[k].attempted);
++    }
++    if (!warm) {
++        carousel_slots(view, catalog, position, console, height);
++    }
+     Uint32 slot_elapsed = SDL_GetTicks() - slot_tick;
+     mainui_timing_finish("carousel-slot-ms", slot_start);
+     if (position->selected != view->slid_to) {
+@@ -1506,6 +1606,12 @@
+         /* From when its consoles are ready: a slow first read of a game
+          * count, or a cover loaded here, must not use up the slide. */
+         view->slide_start = now + slot_elapsed;
++        if (view->fast_slide && view->sliding && pinned < 0) {
++            /* The previous pose is already on glass. Show the next one on
++             * this flip, including after a slow count, without a blank tick. */
++            now = view->slide_start;
++            view->slide_start -= 16;
++        }
+         view->from_count = view->drawn_count;
+         memcpy(view->from_index, view->drawn_index, sizeof view->from_index);
+         memcpy(view->from_x, view->drawn_x, sizeof view->from_x);
+@@ -1523,8 +1629,7 @@
+         else {
+             int t = (int)(elapsed * 1000 / (Uint32)console->duration_ms);
+             if (console->smooth_easing) {
+-                /* Smoothstep: gentle acceleration and deceleration. No
+-                 * intermediate image resizing or additional blits. */
++                /* Smoothstep: gentle acceleration and deceleration. */
+                 progress = (int)((int64_t)t * t * (3000 - 2 * t) / 1000000);
+             }
+             else {
+@@ -1624,6 +1729,16 @@
+             if (!icon) {
+                 continue; /* not decoded yet, or hidden */
+             }
++            /* Reuse the cached endpoints for the first and last few pixels.
++             * The first response to a tap must not pay for two resizes. */
++            if (view->fast_slide && view->sliding && console->smooth_easing &&
++                progress > 70 && progress < 930 &&
++                (slot->index == view->slid_from || slot->index == view->slid_to) &&
++                moving_poster(screen, slot, x, centre,
++                              slot->index == view->slid_to ? progress : 1000 - progress,
++                              console->opacity_unselected, colour, alpha, plain ? pad : 0)) {
++                continue;
++            }
+             int w = icon->w, h = icon->h;
+             if (selected && plain) {
+                 SDL_Rect area = {(Sint16)(x - w / 2 - pad), (Sint16)(centre - h / 2 - pad),
+diff -ruN stock/src/ui/menu_view.h srcdir/src/ui/menu_view.h
+--- stock/src/ui/menu_view.h	2026-12-19 19:13:00.000000000 -0300
++++ srcdir/src/ui/menu_view.h	2026-12-24 10:46:50.740571611 -0300
+@@ -79,6 +79,8 @@
+     const MainUICatalog *carousel_catalog;
+     const MainUIEntry *carousel_entries; /* Catalog changes invalidate text, not artwork. */
+     int carousel_total, carousel_height, carousel_scale;
++    bool fast_slide;   /* Device slides without the experimental vsync wait. */
++    bool band_only;    /* Header and footer already presented for this selection. */
+     bool carousel_revealed; /* show initial covers together when first three are ready */
+     /* The current indices are needed to protect visible images from LRU eviction. */
+     int carousel_visible[MAINUI_CAROUSEL_SLOTS];
+diff -ruN stock/tests/test_screen_events.c srcdir/tests/test_screen_events.c
+--- stock/tests/test_screen_events.c	2026-12-19 19:13:00.000000000 -0300
++++ srcdir/tests/test_screen_events.c	2026-12-24 10:54:50.488915827 -0300
+@@ -1431,7 +1431,34 @@
+     assert(mainui_carousel_hold_frame(ui));
+     ui->menu_view.carousel_revealed = true;
+     assert(!mainui_carousel_hold_frame(ui));
++    ui->real_device = true;
++    ui->console_view.slide = true;
++    ui->console_view.duration_ms = 100;
++    ui->last_screen_present_at = 100;
++    ui->slide_frame_at = 95;
++    ui->menu_view.slide_start = 80;
++    assert(mainui_fast_slide(ui));
++    assert(!mainui_carousel_frame_deferred(ui, 101)); /* first pose */
++    ui->slide_presented = true;
++    ui->menu_view.slid_to = ui->view.selected;
++    assert(mainui_carousel_frame_deferred(ui, 101));
++    assert(!mainui_carousel_frame_deferred(ui, 95 + MAINUI_SLIDE_FRAME_MS));
++    ui->view.selected++;
++    assert(!mainui_carousel_frame_deferred(ui, 101)); /* changed direction */
++    ui->view.selected--;
++    ui->slide_frame_at = 178;
++    assert(!mainui_carousel_frame_deferred(ui, 180)); /* resting frame */
++    ui->slide_frame_at = (Uint32)-8;
++    ui->menu_view.slide_start = (Uint32)-24;
++    assert(mainui_carousel_frame_deferred(ui, 1)); /* tick rollover */
++    ui->context_open = true;
++    assert(!mainui_fast_slide(ui) && !mainui_carousel_frame_deferred(ui, 1));
++    ui->context_open = false;
++    ui->console_view.vsync = true;
++    assert(!mainui_fast_slide(ui));
++    ui->console_view.vsync = false;
+     ui->menu_view.carousel_revealed = false;
++    assert(!mainui_fast_slide(ui));
+     ui->console_view.games = MAINUI_CONSOLE_LIST;
+     assert(!mainui_carousel_hold_frame(ui));
+     free(ui->catalog);

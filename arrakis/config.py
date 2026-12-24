@@ -16,10 +16,11 @@ def theme_config(edition, author, version):
         "hint": {"font": DISPLAY, "size": 18, "color": c["muted"]},
         "currentpage": {"color": c["accent"]},
         "total": {"color": c["muted"]},
-        "grid": {"font": TEXT, "grid1x4": 18, "grid3x4": 17, "color": c["muted"], "selectedcolor": c["selection_text"]},
+        "grid": {"font": TEXT, "grid1x4": 17, "grid3x4": 17, "color": c["muted"], "selectedcolor": c["selection_text"]},
         "list": {"font": TEXT, "size": 26, "color": c["text"], "selectedcolor": c["selection_text"], "valuecolor": c["muted"],
                  "arrows": "selected", "settingsicons": "compact"},
         "gamelist": {"bold": False, "iconleftmargin": 20, "searchcolor": c["accent"]},
-        "dialog": {"style": "modern", "background": c["panel"], "titlecolor": c["text"], "textcolor": c["muted"], "buttoncolor": c["text"],
+        "dialog": {"style": "modern", "background": c["panel"], "titlecolor": c["accent"] if edition["plates"] == "arrakis" else c["text"],
+                   "textcolor": c["muted"], "buttoncolor": c["text"],
                    "buttonbackground": c["bar"], "bordercolor": c["border"], "overlayopacity": 70},
     }

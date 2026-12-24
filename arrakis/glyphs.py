@@ -10,6 +10,14 @@ def polar(r, a, cx=.5, cy=.5):
 
 
 # ---------------------------------------------------------------- thematic
+def sunset(p):
+    """Sun cut by the horizon, with the smaller moon high to the right."""
+    p.arc(.46, .62, .37, 180, 360, .10)
+    p.line((.02, .64), (.96, .64), w=.09)
+    p.line((.22, .79), (.70, .79), w=.08)
+    p.circle(.84, .19, .09)
+
+
 def maw(p, teeth=14):
     """A sandworm's mouth seen from the front."""
     p.circle(.5, .5, .47, .06)

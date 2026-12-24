@@ -42,7 +42,7 @@ def load_edition(path):
         edition = json.load(f)
     problems = [f"missing colour {k}" for k in sorted(COLORS - edition.get("colors", {}).keys())]
     problems += [f"{k} must be #RRGGBB, not {v!r}" for k, v in edition.get("colors", {}).items() if not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(v))]
-    for key, allowed in (("plates", plates.LOOKS), ("charging", motion.STYLES), ("music", audio.TRACKS), ("click", ("thumper", "drop", "anvil"))):
+    for key, allowed in (("plates", plates.LOOKS), ("charging", motion.STYLES), ("music", audio.TRACKS.keys() | audio.RECORDINGS.keys()), ("click", audio.CLICKS)):
         if edition.get(key) not in allowed:
             problems.append(f"{key} must be one of {', '.join(sorted(allowed))}")
     for key in ("name", "description", "wordmark"):
@@ -114,7 +114,7 @@ def main():
     if unknown:
         parser.error(f"unknown edition: {', '.join(unknown)} (available: {', '.join(available)})")
     names = args.editions or list(available)
-    with concurrent.futures.ProcessPoolExecutor(min(3, len(names))) as pool:
+    with concurrent.futures.ProcessPoolExecutor(min(int(os.environ.get("ARRAKIS_JOBS", 3)), len(names))) as pool:
         for folder in pool.map(build, [available[n] for n in names], [args.out] * len(names), [args.author] * len(names), [not args.no_zip] * len(names)):
             print(folder)
     zips = sorted(f for f in os.listdir(args.out) if f.endswith(".zip"))

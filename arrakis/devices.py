@@ -10,6 +10,7 @@ from PIL import Image
 
 from . import glyphs, machines
 from .canvas import blank, draw_glyph, mix, paste, rgb, rounded
+from .inscriptions import inscription
 from .machines import CONSOLES, EXPERT
 from .plates import crop, dim, picture, plate, wordmark
 from .relief import K, carve, soft
@@ -40,10 +41,18 @@ APPS = {
 }
 
 
+def relic(edition, name, w, h, zoom=1.0):
+    """Match the console images to the muted stone of the Arrakis portraits."""
+    art = crop(plate(edition["plates"], name), w, h, zoom)
+    if edition["plates"] == "arrakis":
+        art = dim((art - 24) * 1.08 + 16, .81, .32)
+    return art
+
+
 def console_icon(name, edition):
     """120x130: the relic in a small frame. The menu writes the console's name over the last 25 rows, so the frame ends above them."""
     c = edition["colors"]
-    art = crop(plate(edition["plates"], "relics/" + name), 100, 100)
+    art = relic(edition, "relics/" + name, 100, 100)
     y = np.linspace(0, 1, 100)[:, None, None]
     shade = .46 * np.clip(1 - y / .55, 0, 1) + .42 * np.clip((y - .66) / .34, 0, 1) ** 1.5  # dusk above, the ground lost below
     im = blank(W, H)
@@ -52,24 +61,42 @@ def console_icon(name, edition):
     return im
 
 
+def eclipse(p):
+    p.circle(.5, .5, .45)
+    p.cut(.5, .38, .40)
+
+
 def poster(name, edition, font_path):
     """The carousel's picture: the whole scene, with the machine's code as a title in the sky."""
     c = edition["colors"]
     w, h = POSTER
-    art = crop(plate(edition["plates"], "posters/" + name), w, h)
-    down = np.clip(1 - np.arange(h) / 86, 0, 1)[:, None, None] * .55
+    art = relic(edition, "posters/" + name, w, h)
+    desert = edition["plates"] == "arrakis"
+    if desert:
+        t = np.clip(np.arange(h) / 105, 0, 1)[:, None, None]
+        down = .78 * (1 - t * t * (3 - 2 * t))
+    else:
+        down = np.clip(1 - np.arange(h) / 86, 0, 1)[:, None, None] * .55
     im = picture(art * (1 - down) + rgb(c["ink"]) * down)
     code = CONSOLES[name][1]
-    title = wordmark(code, 15 if len(code) < 5 else 12, "#FFFFFF", font_path, .55)
-    paste(im, title, w / 2, 27)
-    im.alpha_composite(blank(26, 1, c["accent"]), (w // 2 - 13, 44))
+    if desert:
+        title = blank(154, 22, c["selection_text"])
+        title.putalpha(inscription(code, *title.size))
+        paste(im, title, w / 2, 29)
+        paste(im, draw_glyph(eclipse, 10, c["accent"]), w / 2, 52)
+        for x in (w // 2 - 32, w // 2 + 10):
+            im.alpha_composite(blank(22, 1, mix(c["ink"], c["accent"], .72)), (x, 52))
+    else:
+        title = wordmark(code, 15 if len(code) < 5 else 12, "#FFFFFF", font_path, .55)
+        paste(im, title, w / 2, 27)
+        im.alpha_composite(blank(26, 1, c["accent"]), (w // 2 - 13, 44))
     im.alpha_composite(rounded(w, h, (0, 0, w, h), 0, None, mix(c["ink"], c["text"], .38), 1))
     return im
 
 
 def small(name, edition):
     """96x96: the master of the little pictures in the console list."""
-    return picture(dim(crop(plate(edition["plates"], "relics/" + name), 96, 96, 1.04), 1.08, 1.05))
+    return picture(dim(relic(edition, "relics/" + name, 96, 96, 1.04), 1.08, 1.05))
 
 
 TILE = (192, 72)  # Expert's icons; the menu writes the emulator's full name below
@@ -78,10 +105,10 @@ TILE = (192, 72)  # Expert's icons; the menu writes the emulator's full name bel
 def expert_tile(name, edition, font_path):
     """One emulator: the relic of its machine on the left, its name beside it, and what sets it apart below the line."""
     c = edition["colors"]
-    relic, title, detail, _ = EXPERT[name]
+    machine, title, detail, _ = EXPERT[name]
     w, h = TILE
     im = blank(w, h)
-    art = crop(plate(edition["plates"], "relics/" + relic), 68, 68, 1.06)
+    art = relic(edition, "relics/" + machine, 68, 68, 1.06)
     x = np.linspace(0, 1, 68)[None, :, None]
     im.paste(picture(art * 1.04 * (1 - .25 * x ** 3)), (2, 2))
     im.alpha_composite(rounded(w, h, (2, 2, 70, 70), 0, None, mix(c["ink"], c["text"], .34), 1))
@@ -103,7 +130,7 @@ def expert_tile(name, edition, font_path):
 @functools.lru_cache(maxsize=None)
 def outline(name):
     """The machine's height map, cut to its edges."""
-    height, _ = machines.draw(name, None, K)
+    height, _ = machines.draw(name, k=K)
     rows, cols = np.nonzero(height > 0)
     return height[rows.min():rows.max() + 1, cols.min():cols.max() + 1]
 

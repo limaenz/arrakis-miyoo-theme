@@ -4,3 +4,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .venv/
+
+# Local soundtrack sources for the private edition
+/dune soundtrack [123].mp3
+/duna soundtrack 4.mp3

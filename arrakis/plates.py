@@ -24,7 +24,7 @@ def crop(array, w, h, zoom=1.0, x=.5, y=.5):
     """The largest part with the shape w:h, reduced to that size. zoom goes closer; x and y choose the centre."""
     H, W = array.shape[:2]
     k = min(W / w, H / h) / zoom
-    cw, ch = w * k, h * k
+    cw, ch = min(W, w * k), min(H, h * k)
     left, top = np.clip(x * W - cw / 2, 0, W - cw), np.clip(y * H - ch / 2, 0, H - ch)
     im = Image.fromarray(np.clip(array, 0, 255).astype("uint8"))
     return np.asarray(im.resize((w, h), Image.LANCZOS, (left, top, left + cw, top + ch))).astype(float)

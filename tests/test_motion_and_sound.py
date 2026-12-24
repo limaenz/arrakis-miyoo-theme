@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import wave
+from pathlib import Path
 
 import numpy as np
 from conftest import EDITIONS, HERE, builder
@@ -36,6 +37,20 @@ def test_frames_end_in_black(theme):
     """The device centres them on a black screen: a coloured edge would show as a square."""
     for frame in load(theme):
         assert max(frame[0].max(), frame[-1].max(), frame[:, 0].max(), frame[:, -1].max()) <= 2
+
+
+def test_arrakis_uses_one_palette_and_a_fixed_frame_budget(out):
+    extra = Path(out, "Arrakis by tester", "skin", "extra")
+    assert json.loads((extra / "chargingState.json").read_text())["frame_delay"] == 60
+    images = sorted(extra.glob("chargingState*.png"))
+    assert len(images) == 24
+    assert sum(path.stat().st_size for path in images) < 2 * 2**20
+    palettes = set()
+    for path in images:
+        with Image.open(path) as frame:
+            assert frame.mode == "P" and frame.size == (320, 320)
+            palettes.add(bytes(frame.getpalette()))
+    assert len(palettes) == 1
 
 
 def decoded(path):
@@ -86,6 +101,13 @@ def test_every_theme_has_its_own_music_and_motion():
         assert len({e[key] for e in editions}) == len(editions), key
 
 
+def test_arrakis_preserves_the_mastered_audio(out):
+    source = Path(HERE, "arrakis", "sound")
+    installed = Path(out, "Arrakis by tester", "sound")
+    for master, name in (("sea-of-sand.mp3", "bgm.mp3"), ("latch.wav", "change.wav")):
+        assert (installed / name).read_bytes() == (source / master).read_bytes()
+
+
 def test_navigation_sound(theme):
     with wave.open(theme.file("sound", "change.wav")) as f:
         assert (f.getnchannels(), f.getsampwidth(), f.getframerate()) == (1, 2, 48000)
@@ -93,6 +115,9 @@ def test_navigation_sound(theme):
     assert len(sound) / 48000 <= .12
     assert .1 < np.abs(sound).max() < .5
     assert abs(sound[0]) < .01 and abs(sound[-1]) < .01, "it would click at the ends"
+    if theme.config["name"] == "Arrakis Cinema":
+        assert len(sound) <= 48000 * .070, "leave space for consecutive taps"
+        assert np.abs(sound).argmax() < 48000 * .010, "late navigation transient"
 
 
 def test_loudness_meter_agrees_with_ffmpeg(theme):

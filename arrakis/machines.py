@@ -5,7 +5,9 @@ the small pictures of the list headers from the same maps.
 """
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
+
+from .inscriptions import inscription
 
 W, H = 120, 130
 CUT, GLASS, SIDE, BODY, RAISED = 1.35, 1.45, 1.75, 2.0, 2.45  # heights; 0 is nothing
@@ -14,8 +16,8 @@ CUT, GLASS, SIDE, BODY, RAISED = 1.35, 1.45, 1.75, 2.0, 2.45  # heights; 0 is no
 class Sheet:
     """A drawing surface with two layers: how high the machine is, and what still glows on it."""
 
-    def __init__(self, font_path=None, k=3):
-        self.font_path, self.k = font_path, k
+    def __init__(self, lettering=False, k=3):
+        self.lettering, self.k = lettering, k
         self.im = Image.new("F", (W * k, H * k), 0.0)
         self.glow = Image.new("F", (W * k, H * k), 0.0)
         self.d, self.g = ImageDraw.Draw(self.im), ImageDraw.Draw(self.glow)
@@ -59,22 +61,19 @@ class Sheet:
     def screen(self, x0, y0, x1, y1, code=""):
         self.box(x0, y0, x1, y1, 3, GLASS)
         self.g.rounded_rectangle([v * self.k for v in (x0 + 1, y0 + 1, x1 - 1, y1 - 1)], 2 * self.k, fill=.025)
-        if code and self.font_path:
-            self.write(self.g, (x0 + x1) / 2, (y0 + y1) / 2, code, x1 - x0 - 8, 15, 1.0)
+        self.write((x0 + x1) / 2, (y0 + y1) / 2, code, x1 - x0 - 10, 12, .86)
 
-    def text(self, x, y, code, width, height, level):
-        if code and self.font_path:
-            self.write(self.d, x, y, code, width, height, level)
+    def inlay(self, x, y, code, width, height):
+        """Flush with the stone so the letters cast no shadows across one another."""
+        self.write(x, y, code, width, height, .39)
 
-    def write(self, surface, x, y, code, width, height, value):
-        size = 24.0
-        while size > 5:
-            font = ImageFont.truetype(self.font_path, round(size * self.k))
-            a, b, c, d = font.getbbox(code, anchor="mm")
-            if c - a <= width * self.k and d - b <= height * self.k:
-                break
-            size -= .5
-        surface.text((x * self.k, y * self.k - (b + d) / 2), code, font=font, fill=value, anchor="mm")
+    def write(self, x, y, code, width, height, value):
+        if not code or not self.lettering:
+            return
+        w, h = round(width * self.k), round(height * self.k)
+        mask = inscription(code, w, h, glass=True)
+        left, top = round(x * self.k - w / 2), round(y * self.k - h / 2)
+        self.glow.paste(float(value), (left, top, left + w, top + h), mask)
 
     def maps(self):
         return np.asarray(self.im), np.asarray(self.glow)
@@ -263,7 +262,7 @@ def disk_drive(s, code):
     s.box(50, 56, 70, 72, 2, RAISED)
     s.box(24, 84, 96, 106, 3, SIDE)
     s.disc(34, 95, 4, RAISED)
-    s.text(70, 95, code, 40, 11, RAISED)
+    s.inlay(70, 95, code, 40, 11)
 
 
 def md(s, code):
@@ -285,6 +284,35 @@ def ps(s, code):
         s.disc(90 + dx * 1.1, 54 + dy * 1.1, 5, RAISED)
     s.box(50, 53, 57, 57, 1, CUT)
     s.box(63, 53, 70, 57, 1, CUT)
+
+
+def n64(s, code):
+    """Three prongs, one stick in the middle, and the six buttons on the right."""
+    s.curve((22, 24), (42, 22), (60, 18), (78, 22), (98, 24), (113, 36), (118, 58), (113, 88), (104, 102), (94, 92), (87, 72), (76, 72), (73, 100), (60, 119), (47, 100), (44, 72),
+            (33, 72), (26, 92), (16, 102), (7, 88), (2, 58), (7, 36))
+    s.disc(25, 48, 15, SIDE)
+    s.cross(25, 48, 10, 7)
+    s.disc(60, 46, 5, RAISED)
+    s.disc(60, 78, 12, SIDE)
+    s.disc(60, 78, 9, CUT)
+    s.dome(60, 78, 6.5)
+    for x, y in ((96, 34), (105, 43), (96, 52), (87, 43)):
+        s.disc(x, y, 4.2, RAISED)
+    for x, y in ((77, 48), (85, 60)):
+        s.disc(x, y, 5.6, RAISED)
+
+
+def sword(s, code):
+    """A blade driven into the sand, for role-playing games."""
+    s.poly((45, 46), (75, 46), (73, 122), (47, 122))
+    s.box(56, 52, 64, 122, 3, SIDE)
+    s.box(53, 16, 67, 42, 3, SIDE)
+    for y in (22, 28, 34):
+        s.box(51, y, 69, y + 3, 1, RAISED)
+    s.curve((16, 34), (30, 40), (60, 37), (90, 40), (104, 34), (108, 44), (92, 52), (60, 50), (28, 52), (12, 44), fill=RAISED)
+    s.dome(60, 43, 6)
+    s.disc(60, 11, 10, RAISED)
+    s.disc(60, 11, 5, CUT)
 
 
 def dogbone(s, code, face=((88, 47), (99, 58), (88, 69), (77, 58))):
@@ -389,7 +417,6 @@ def fightstick(s, code):
 def cabinet(s, code, wide_screen=False):
     s.poly((28, 4), (92, 4), (92, 60), (101, 76), (95, 124), (25, 124), (19, 76), (28, 60))
     s.box(33, 8, 87, 21, 2, RAISED)
-    s.text(60, 14.5, "" if code == "ARC" else "", 48, 8, SIDE)
     s.box(33, 25, 87, 60, 2, SIDE)
     s.screen(*((35, 30, 85, 56) if wide_screen else (39, 28, 81, 58)), code)
     s.poly((29, 63), (91, 63), (100, 77), (20, 77), fill=RAISED)
@@ -451,7 +478,7 @@ def spectrum(s, code):
     s.box(3, 34, 117, 112, 6)
     s.box(9, 52, 111, 106, 2, SIDE)
     keys(s, 14, 57, 107, 102, 4, 10, 2.6)
-    s.text(30, 43, code, 40, 9, RAISED)
+    s.inlay(30, 43, code, 40, 9)
     for i in range(4):
         s.stroke((92 + i * 5, 49), (97 + i * 5, 38), w=3, fill=RAISED)
 
@@ -609,7 +636,7 @@ def deck(s, code):
     s.disc(60, 60, 12, SIDE)
     s.disc(60, 60, 5, CUT)
     s.box(12, 100, 108, 112, 3, SIDE)
-    s.text(60, 106, code, 60, 9, RAISED)
+    s.inlay(60, 106, code, 60, 9)
     s.disc(18, 28, 4, RAISED)
     s.disc(102, 28, 4, RAISED)
 
@@ -618,7 +645,7 @@ def cassette(s, code):
     s.box(4, 30, 116, 108, 6)
     s.box(14, 38, 106, 84, 4, SIDE)
     s.box(20, 42, 100, 56, 2, RAISED)
-    s.text(60, 49, code, 60, 10, CUT)
+    s.inlay(60, 49, code, 60, 10)
     for x in (40, 80):
         s.disc(x, 70, 10, CUT)
         s.disc(x, 70, 5, RAISED)
@@ -631,16 +658,16 @@ CONSOLES = {
     "allgames": (hive, "ALL", "allgames"), "amiga": (monitor, "AMI", "amiga"), "arcade": (cabinet, "ARC", "arcade"),
     "atari": (vcs, "2600", "atari"), "atarist": (monitor, "ST", "atarist"), "c64": (breadbin, "C64", "commodore"),
     "col": (keypad, "COL", "coleco"), "cpc": (monitor, "CPC", "cpc"), "cps1": (cabinet, "CP1", "cps1"), "cps2": (cabinet, "CP2", "cps2"),
-    "cps3": (cps3, "CP3", "cps3"), "dos": (tower, "DOS", "dos"), "fairchild": (fairchild, "CHF", "fairchild"), "fc": (brick, "FC", "fc"),
+    "cps3": (cps3, "CP3", "cps3"), "dos": (tower, "DOS", "dos"), "easyrpg": (sword, "RPG", "easyrpg"), "fairchild": (fairchild, "CHF", "fairchild"), "fc": (brick, "NES", "fc"),
     "fds": (disk_drive, "FDS", "fds"), "gametank": (gametank, "TANK", "gametank"), "gb": (gb, "GB", "gb"), "gba": (gba, "GBA", "gba"),
     "gbc": (gbc, "GBC", "gbc"), "gg": (gg, "GG", "gg"), "gw": (gw, "G&W", "gw"), "itv": (itv, "ITV", "intellivision"),
     "lynx": (lynx, "LYNX", "lynx"), "md": (md, "MD", "md"), "megaduck": (duck, "DUCK", "megaduck"), "ms": (ms, "MS", "ms"),
-    "msx": (breadbin, "MSX", "msx"), "nds": (nds, "NDS", "nds"), "neocd": (disc, "NEO CD", "neocd"),
+    "msx": (breadbin, "MSX", "msx"), "n64": (n64, "N64", "n64"), "nds": (nds, "NDS", "nds"), "neocd": (disc, "NEO CD", "neocd"),
     "neogeo": (fightstick, "NEO", "neogeo"), "ngp": (ngp, "NGP", "ngp"), "ody": (odyssey, "ODY", "odyssey"), "pce": (pce, "PCE", "pce"),
     "pcecd": (disc, "PCE CD", "pcecd"), "pico": (cartridge, "P8", "pico"), "poke": (poke, "MINI", "poke"),
     "ports": (tower, "PORT", "ports"), "ps": (ps, "PS", "psx"), "satella": (disc, "BS-X", "satellaview"),
     "saturn": (saturn, "SAT", "saturn"), "scummvm": (floppy, "SCUMM", "scummvm"), "search": (lens, "FIND", "search"),
-    "segacd": (disc, "MCD", "segacd"), "segasgone": (sg1000, "SG", "segasgone"), "sfc": (dogbone, "SFC", "sfc"),
+    "segacd": (disc, "SCD", "segacd"), "segasgone": (sg1000, "SG", "segasgone"), "sfc": (dogbone, "SNES", "sfc"),
     "sgb": (cartridge, "SGB", "sgb"), "sgfx": (supergrafx, "SGX", "sgfx"), "sufami": (cartridge, "SUFA", "sufami"),
     "supervision": (supervision, "SV", "supervision"), "tic": (floppy, "TIC", "tic"), "vb": (visor, "VB", "vb"),
     "vdp": (odyssey, "VDP", "videopac"), "vectrex": (vectrex, "VEC", "vectrex"), "ws": (ws, "WS", "ws"), "zxs": (spectrum, "ZX", "zxs"),
@@ -693,8 +720,8 @@ EXPERT = {
 }
 
 
-def draw(name, font_path=None, k=3):
+def draw(name, lettering=False, k=3):
     machine, code = (CONSOLES.get(name) or EXTRA[name])[:2]
-    sheet = Sheet(font_path, k)
+    sheet = Sheet(lettering, k)
     machine(sheet, code)
     return sheet.maps()

@@ -250,7 +250,8 @@ def work(job):
 
 
 def main(looks, only=None):
-    jobs = [(look, name, shot) for look in looks for name, shot in PICTURES[look].items()]
+    # Arrakis uses illustrated stills. Only replace one with its old render when explicitly named.
+    jobs = [(look, name, shot) for look in looks if look != "arrakis" or only for name, shot in PICTURES[look].items()]
     if os.path.exists(os.path.join(g.WORK, f"mouth{FRAMES - 1:02d}.exr")):
         jobs += [(look, f"charging{k:02d}", k) for look in looks if look == "arrakis" for k in range(FRAMES)]
     relics = sorted(f[6:-4] for f in os.listdir(g.WORK) if f.startswith("relic-") and f.endswith(".exr"))

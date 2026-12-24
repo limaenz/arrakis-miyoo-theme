@@ -1,7 +1,7 @@
 """Charging animations: 24 frames that run back into the first.
 
-Frames are 360x360, not 640x480: the device centres them on black and keeps them all in memory,
-so a smaller frame costs 12 MB instead of 28 MB.
+The device centres the frames on black and holds all of them in memory.
+Render at 360 square, then pack the sandworm sequence at 320 with one shared palette.
 """
 
 import json
@@ -9,12 +9,14 @@ import math
 import os
 
 import numpy as np
+from PIL import Image
 
-from .canvas import rgb, to_image
+from .canvas import mask, rgb, to_image
 from .plates import plate
 from .relief import soft
 
 FRAMES, SIZE, DELAY = 24, 360, 80
+WORM_SIZE, WORM_DELAY = 320, 60
 TAU = 2 * math.pi
 
 
@@ -36,19 +38,43 @@ def sparks(x, y, light, size=.75):
 
 
 def worm(edition):
-    """Shai-Hulud from the front, rendered in art/: the throat glows, the baleen sways, and sand runs in without end."""
+    """A pulse of spice travels up the baleen against the flow of sand."""
     rng = np.random.default_rng(12)
-    n = 420
+    n = 720
     start, angle, speed, weight = rng.random(n), rng.uniform(0, TAU, n), rng.uniform(.75, 1.25, n), rng.random(n) ** 2
     tint = rgb(edition["colors"]["accent"]) * .6 + rgb(edition["colors"]["text"]) * .4
+    _, _, radius, azimuth = field()
+    # Uneven ridges catch the flash at slightly different times.
+    distance = radius + 4 * np.sin(5 * azimuth) + 2 * np.cos(13 * azimuth)
+    amber = np.array([1., .53, .16])
+    bolt = np.asarray(mask(SIZE, SIZE, [(184, 164), (170, 182), (179, 182),
+                                        (176, 196), (190, 177), (181, 177)])) / 255
+    core = np.exp(-(radius / 19) ** 4)
+    # Light skims the two edges of the lip. Long, faint tails make the rotation
+    # legible at 24 frames without introducing a discontinuity at the seam.
+    rim = np.exp(-((radius - 168) / 1.15) ** 2)
+    bloom = np.exp(-((radius - 168) / 4.5) ** 2)
 
     def frame(k):
+        t = k / FRAMES
+        base = plate(edition["plates"], f"charging{k:02d}")
+        # One wave crosses the throat as the previous one dissipates at the lip.
+        front = 24 + 147 * t
+        pulse = np.sin(np.pi * t) ** 2 * np.exp(-((distance - front) / 24) ** 2)
+        lit = base * (np.array([.90, .78, .68]) + .95 * pulse[..., None] * amber)
         light = np.zeros((SIZE, SIZE))
-        for trail, dim in ((0, 1), (.012, .6), (.024, .35)):
-            p = (k / FRAMES + start - trail) % 1                      # one grain, one fall per loop
-            r = 172 * (1 - p ** (1.5 * speed)) + 16
-            light += dim * sparks(r * np.cos(angle + .25 * p), r * np.sin(angle + .25 * p), weight * np.sin(np.pi * p) ** .7)
-        return plate(edition["plates"], f"charging{k:02d}") + np.minimum(light, 1.2)[..., None] * tint * .85
+        for trail, dim in ((0, 1), (.009, .65), (.018, .4), (.027, .2)):
+            p = (t + start - trail) % 1
+            r = 156 * (1 - p ** (1.5 * speed)) + 18
+            a = angle + .55 * p ** 2
+            light += dim * sparks(r * np.cos(a), r * np.sin(a), weight * np.sin(np.pi * p) ** .7)
+        breath = .5 - .5 * math.cos(TAU * t)
+        lit += np.minimum(light, 1.2)[..., None] * tint
+        lit += (core * (22 + 50 * breath))[..., None] * amber
+        phase = azimuth - TAU * t
+        arc = (.5 + .5 * np.cos(2 * phase)) ** 3 * (.68 + .32 * np.cos(phase))
+        lit += (arc * (rim * 115 + bloom * 36))[..., None] * tint / 255
+        return lit * (1 - bolt[..., None]) + bolt[..., None] * tint * (1 + .25 * breath)
     return frame
 
 
@@ -177,12 +203,24 @@ def eclipse(edition):
 STYLES = {"worm": worm, "eclipse": eclipse, "moons": moons, "spice": spice, "rings": rings}
 
 
+def sand_frame(frame):
+    """The same intensity always maps to the same ink, avoiding palette shimmer."""
+    image = frame.resize((WORM_SIZE, WORM_SIZE), Image.LANCZOS).convert("L")
+    stops = [0, 20, 65, 115, 165, 210, 255]
+    tones = [(0, 0, 0), (20, 18, 16), (65, 58, 50), (116, 103, 87),
+             (170, 152, 126), (210, 192, 166), (238, 229, 214)]
+    palette = np.stack([np.interp(np.arange(256), stops, channel) for channel in zip(*tones)], axis=1)
+    image.putpalette(palette.round().astype("uint8").tobytes())
+    return image
+
+
 def frames(edition):
     y, x = np.mgrid[0:SIZE, 0:SIZE] - SIZE / 2 + .5
     edge = np.clip(SIZE / 2 - 2 - np.hypot(x, y), 0, 1)[..., None]
     draw = STYLES[edition["charging"]](edition)
     for k in range(FRAMES):
-        yield to_image(draw(k) * edge)
+        frame = to_image(draw(k) * edge)
+        yield sand_frame(frame) if edition["charging"] == "worm" else frame
 
 
 def build(edition, root):
@@ -191,4 +229,4 @@ def build(edition, root):
     for k, frame in enumerate(frames(edition)):
         frame.save(os.path.join(folder, f"chargingState{k}.png"), optimize=True)
     with open(os.path.join(folder, "chargingState.json"), "w") as f:
-        json.dump({"frame_delay": DELAY}, f)
+        json.dump({"frame_delay": WORM_DELAY if edition["charging"] == "worm" else DELAY}, f)

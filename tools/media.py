@@ -41,7 +41,9 @@ def main(author="limaenz"):
         shots = [Image.open(os.path.join(target, n)) for n in sorted(os.listdir(target)) if n[:2].isdigit()]
         sheet(shots, 3, (480, 360)).save(os.path.join(target, "screens.webp"), quality=88)
         frames = [extra(f"chargingState{k}").resize((240, 240), Image.LANCZOS) for k in range(24)]
-        frames[0].save(os.path.join(target, "charging.webp"), save_all=True, append_images=frames[1:], duration=80, loop=0, quality=80)
+        with open(os.path.join(theme, "skin", "extra", "chargingState.json")) as f:
+            delay = json.load(f)["frame_delay"]
+        frames[0].save(os.path.join(target, "charging.webp"), save_all=True, append_images=frames[1:], duration=delay, loop=0, quality=80)
         if name == ORDER[0]:  # the icon sheets are shown for one theme only
             art = [Image.open(os.path.join(theme, "icons", n + ".png")) for n in CONSOLES]
             sheet(art, 14, (90, 98), 6, edition["colors"]["background"]).save(os.path.join(target, "consoles.webp"), quality=90)

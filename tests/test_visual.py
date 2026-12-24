@@ -9,7 +9,7 @@ from conftest import HERE
 from PIL import Image, ImageFont
 from validate import LANGUAGES, SMALLEST, USUAL, color, contrast, luma, validate
 
-from arrakis import plates
+from arrakis import machines, plates
 from arrakis.devices import APPS, CONSOLES, POSTER, TILE
 from arrakis.machines import EXPERT
 
@@ -44,10 +44,23 @@ def test_no_text_is_small(theme):
 
 
 def test_console_names_fit_the_grid(theme):
-    """The menu cuts a name at the 156 px of its cell."""
+    """Allow two pixels for each side of the frame and room for the glyphs."""
     face = ImageFont.truetype(theme.file(theme.config["grid"]["font"]), theme.config["grid"]["grid1x4"])
+    tile = picture(theme, "bg-game-item-f")
+    width = np.count_nonzero(np.asarray(tile)[tile.height // 2, :, 3] >= 128)
     for name in ("Game Boy Advance", "Commodore Amiga", "Super Nintendo", "Atari 2600", "Master System", "Mega Drive"):
-        assert face.getlength(name) <= 156, name
+        assert face.getlength(name) <= width - 6, name
+
+
+def test_popup_highlight_clears_the_frame(theme):
+    selection = picture(theme, "bg-list-popup-s")
+    assert selection.size == (385, 60)
+    left, top, right, bottom = selection.getbbox()
+    assert min(left, top, selection.width - right, selection.height - bottom) >= 4
+    for rows in range(1, 7):
+        panel = picture(theme, f"bg-pop-menu-{rows}")
+        assert panel.size == (selection.width, rows * selection.height)
+        assert panel.getchannel("A").getextrema() == (255, 255)
 
 
 def test_header_and_footer_are_readable(theme):
@@ -85,19 +98,56 @@ def test_selected_row_stands_out(theme):
     assert contrast(color(theme.colors["accent"]), bright) >= 3
 
 
+def home_cells(theme, name, state):
+    """Composite at MainUI's four slot positions. Transparent RGB is never displayed."""
+    page = picture(theme, "background").rotate(180)
+    logo = picture(theme, "miyoo-topbar")
+    page.alpha_composite(logo, (20, (60 - logo.height) // 2))
+    card = picture(theme, f"ic-{name}-{state}")
+    for left in (10, 165, 320, 475):
+        cell = page.crop((left, 66, left + 156, 394))
+        yield np.asarray(Image.alpha_composite(cell, card).convert("RGB")).astype(float)
+
+
 def test_home_labels_are_readable_on_the_photographs(theme):
     """The menu writes the names over the lower part of the cards."""
     for name in ("recent", "favorite", "game", "retroarch", "app", "setting"):
         for state, key, least in (("f", "selectedcolor", 4.5), ("n", "color", 4.5)):
-            area = np.asarray(picture(theme, f"ic-{name}-{state}").convert("RGB")).astype(float)[214:238, 20:136].reshape(-1, 3)
-            bright = area[np.argsort(area @ [.2126, .7152, .0722])[-len(area) // 50:]].mean(0)
-            assert contrast(color(theme.config["grid"][key]), bright) >= least, (name, state)
+            for cell in home_cells(theme, name, state):
+                area = cell[199:241, 10:146] if theme.edition["plates"] == "arrakis" else cell[214:238, 20:136]
+                area = area.reshape(-1, 3)
+                bright = area[np.argsort(area @ plates.LUMA)[-len(area) // 50:]].mean(0)
+                assert contrast(color(theme.config["grid"][key]), bright) >= least, (name, state)
+
+
+def test_arrakis_keeps_the_header_clear_and_portraits_muted(out):
+    skin = os.path.join(out, "Arrakis by tester", "skin")
+    with Image.open(os.path.join(skin, "miyoo-topbar.png")) as logo:
+        assert logo.height <= 60
+    for name in ("recent", "favorite", "game", "retroarch", "app", "setting"):
+        for state in ("n", "f"):
+            with Image.open(os.path.join(skin, f"ic-{name}-{state}.png")) as card:
+                body = np.asarray(card.convert("RGBA"))[34:260, 14:142]
+                assert body[..., 3].min() == 255, (name, state)
+                # Leave highlights in the sky, with deep shadows and low chroma overall.
+                rgb = body[..., :3].astype(float)
+                assert (rgb @ plates.LUMA).mean() < 100, (name, state)
+                assert np.ptp(rgb, axis=2).mean() < 25, (name, state)
 
 
 def test_signs_stand_out_on_the_photographs(theme):
     for name in ("recent", "favorite", "game", "retroarch", "app", "setting"):
-        for state, tint in (("f", theme.colors["text"]), ("n", theme.colors["muted"])):
+        if theme.edition["plates"] == "arrakis":
+            accent = color(theme.colors["accent"])
+            for cell in home_cells(theme, name, "f"):
+                diamond = cell[253:275, 67:89]
+                assert (np.abs(diamond - accent).max(2) < 8).sum() >= 8
+                assert contrast(accent, cell[253:275, 60:66].mean((0, 1))) >= 3
+        focus = "accent" if theme.edition["plates"] == "arrakis" else "text"
+        for state, tint in (("f", theme.colors[focus]), ("n", theme.colors["muted"])):
             area = np.asarray(picture(theme, f"ic-{name}-{state}").convert("RGB")).astype(float)[176:201, 65:91].reshape(-1, 3)
+            if theme.edition["plates"] == "arrakis":
+                assert (np.abs(area - color(tint)).max(1) < 12).sum() >= 6, (name, state)
             around = area[np.argsort(area @ [.2126, .7152, .0722])[:len(area) // 2]].mean(0)  # the darker half is what lies behind the lines
             assert contrast(color(tint), around) >= 3, (name, state)
 
@@ -131,8 +181,8 @@ def test_background_is_stored_upside_down(theme):
 def test_focus_is_unmistakable(theme):
     """The menu swaps cards at once, without a transition: the two must differ a lot."""
     for name in ("recent", "favorite", "game", "retroarch", "app", "setting"):
-        a, b = (np.asarray(picture(theme, f"ic-{name}-{s}")).astype(int) for s in "nf")
-        assert np.abs(a - b)[..., :3].mean() > 12, name
+        for a, b in zip(home_cells(theme, name, "n"), home_cells(theme, name, "f")):
+            assert np.abs(a - b).mean() > 12, name
 
 
 def test_brightness_steps_grow(theme):
@@ -173,6 +223,39 @@ def test_posters_carry_a_readable_title(theme):
         area = np.asarray(Image.open(theme.file("consoles", name + ".png")).convert("RGB")).astype(float)[14:40]
         corner = np.concatenate([area[:, 4:30].reshape(-1, 3), area[:, -30:-4].reshape(-1, 3)])
         assert contrast((255, 255, 255), corner.mean(0)) >= 3, name
+
+
+def test_arrakis_poster_titles_share_one_centre_and_baseline(out):
+    folder = os.path.join(out, "Arrakis by tester", "consoles")
+    for _, code, name in CONSOLES.values():
+        with Image.open(os.path.join(folder, name + ".png")) as im:
+            sky = np.asarray(im.convert("L"))[:45, 1:-1]
+        y, x = np.nonzero(sky > 160)
+        assert abs((x.min() + x.max() + 1) - sky.shape[1]) <= 1, code
+        assert (y.min(), y.max()) == (18, 39), code
+
+
+def test_glass_lettering_is_centred_inside_each_screen():
+    # Before projection the inscription must have equal margins on the glass.
+    lit = set()
+    for name in (*CONSOLES, *machines.EXTRA):
+        level, glow = machines.draw(name, lettering=True, k=6)
+        if not np.any((level == machines.GLASS) & (glow > .4)):
+            continue
+        lit.add(name)
+        for panel, ink in zip(np.nonzero(glow), np.nonzero(glow > .4)):
+            left, right = ink.min() - panel.min(), panel.max() - ink.max()
+            assert min(left, right) >= 3 * 6, name
+            assert abs(left - right) <= 3, name  # half a model unit
+    assert {"arcade", "gb", "gba", "nds"} <= lit
+
+
+def test_inlaid_codes_are_flush_and_dimmer_than_glass():
+    for name in ("fds", "zxs", "3do", "cd32", "ld", "tape"):
+        level, glow = machines.draw(name, lettering=True)
+        stone, _ = machines.draw(name)
+        assert np.array_equal(level, stone), name
+        assert 0 < glow.max() < .5, name
 
 
 def test_fonts_are_not_thickened_or_slanted_by_the_menu(theme):

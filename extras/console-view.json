@@ -1,2 +1,14 @@
-{ "games": "carousel",
-  "carousel": { "animation": "slide", "easing": "smooth", "duration_ms": 220, "opacity_unselected": 0.4 } }
+{
+  "games": "carousel",
+  "carousel": {
+    "animation": "slide",
+    "easing": "smooth",
+    "duration_ms": 100,
+    "vsync": false,
+    "selection": "#D5BC94",
+    "selection_padding": 2,
+    "gap": 40,
+    "scale_unselected": 0.75,
+    "opacity_unselected": 0.5
+  }
+}

@@ -13,10 +13,32 @@ from PIL import Image
 pytestmark = pytest.mark.render
 
 
-def render(theme, out):
-    done = subprocess.run([os.path.join(HERE, "tools", "preview.sh"), theme, str(out)], capture_output=True, text=True)
+def render(theme, out, *options):
+    done = subprocess.run([os.path.join(HERE, "tools", "preview.sh"), theme, str(out), *options], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr[-2000:]
     return {f: np.asarray(Image.open(os.path.join(out, f)).convert("RGB")).astype(float) for f in sorted(os.listdir(out)) if f[:2].isdigit()}
+
+
+def test_selection_leaves_borders_intact(out, tmp_path):
+    theme = Theme("arrakis", out)
+    screens = render(theme.path, tmp_path / "edges", "--edges")
+    assert len(screens) == 19
+    popups = [(f"0{i + 1}-context.png", 5) for i in range(5)]
+    popups.extend([("06-folder.png", 2), ("07-console.png", 2), ("08-app.png", 3)])
+    for name, rows in popups:
+        with Image.open(theme.file("skin", f"bg-pop-menu-{rows}.png")) as im:
+            expected = np.asarray(im.convert("RGB"))
+        actual = screens[name][:rows * 60, :385]
+        assert np.array_equal(actual[[0, 1, -2, -1]], expected[[0, 1, -2, -1]]), name
+        assert np.array_equal(actual[:, [0, 1, -2, -1]], expected[:, [0, 1, -2, -1]]), name
+    for row in range(5):
+        # Confirm that the navigation script actually moved the gold rail.
+        rail = screens[f"0{row + 1}-context.png"][30:300:60, 6, 0]
+        assert rail.argmax() == row and rail[row] > 160
+    # Game Boy Advance is centred in the third column. Both strokes must
+    # remain visible across the label as well as above it.
+    edges = screens["16-long-name.png"][190:225, [322, 323, 472, 473]]
+    assert edges.min(axis=(0, 1))[0] > 160 and np.ptp(edges, axis=0).max() < 8
 
 
 @pytest.mark.parametrize("edition", EDITIONS)

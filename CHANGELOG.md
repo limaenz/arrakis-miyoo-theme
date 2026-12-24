@@ -1,5 +1,32 @@
 # Changelog
 
+## 3.4.0
+
+- Two new relics: the three-pronged Nintendo 64 controller and, for EasyRPG, a sword driven into the sand. Both come with their poster, icon, list picture and header in every edition.
+- The titles of the NES, Super Nintendo and Sega CD now read NES, SNES and SCD.
+- `extras/mainui` has a patch and build for Open MainUI 1.2.1 that shortens a carousel move from 180 to 130 ms on a Miyoo Mini Plus.
+- `extras/mixer` is a small volume and motion app for a home-made edition with your own music.
+- Versions 3.2.0 and 3.3.0 were not published on their own: this release includes both.
+
+## 3.3.0
+
+- Context menu highlights now leave a 5 px margin on all sides. Long console names fit inside the selected tile, and the last row in Expert, Settings and Apps clears the footer.
+- `tools/preview.sh` accepts `--edges` to capture 19 selection and boundary cases in MainUI.
+- Six tall cards frame a traveller, two moons, a sandworm, an ornithopter, a monumental doorway and a thumper. The focused card grows around a fixed label and gains a pale border and diamond.
+- The console grid, carousel and Expert tiles use muted stone tones. Dust softens the light on the new boot, shutdown and saving screens.
+- Arrakis now uses custom lettering for all 58 carousel titles and the inscriptions on the machines. A small crescent marks the centre of each title.
+- The same lettering appears at startup and in the home header. A moving glint traces the charging ring. Settings, context menus, empty lists and the brightness gauge use the sand palette.
+- The gallery now shows 39 views including the display controls, Wi-Fi, search input, confirmation dialogs and the optional compact list.
+- Arrakis uses a shared 256-colour palette for its 24 charging frames and a 60 ms frame delay. The optional Games carousel slides in 100 ms.
+- `tools/preview.sh` now accepts `--gallery` to build an offline English preview with menu audio, the six focus states, native carousel captures and reduced motion.
+
+## 3.2.0
+
+- Arrakis has six new home illustrations, a sunset emblem and four desert landscapes. A larger gold frame and diamond show focus even with the sound off.
+- The list background keeps the brightest ridges on the right. The low-water warning now includes a nearly empty battery.
+- A wave of amber light travels against the falling sand in the 24-frame charging loop.
+- Arrakis includes the original 63-second instrumental *Sea of Sand* and a 100 ms latch click. The previous `caravan` and `thumper` choices remain available.
+
 ## 3.1.0
 
 - **20 new scenes.** Arrakis Night, Giedi Prime and New Arrakeen no longer borrow pictures from Arrakis: two figures under the moons, a file of Fremen below the cliffs,

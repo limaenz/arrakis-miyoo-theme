@@ -1,4 +1,4 @@
-"""Original music and navigation sounds, synthesised here. Nothing is sampled or transcribed.
+"""Original music and navigation sounds. Arrakis ships a mastered recording in sound/.
 
 The device plays at 48000 Hz without resampling, so everything is made at that rate.
 Every track starts and ends in silence, which hides the short gap an MP3 adds when it repeats.
@@ -485,6 +485,9 @@ def tides():
 
 
 TRACKS = {"caravan": caravan, "moons": moons, "foundry": foundry, "throne": throne, "tides": tides}
+SOUND = os.path.join(os.path.dirname(__file__), "sound")
+RECORDINGS = {"sea-of-sand": "sea-of-sand.mp3"}
+CLICKS = ("thumper", "drop", "anvil", "latch")
 
 
 # --------------------------------------------------------- navigation sounds
@@ -551,7 +554,14 @@ def build(edition, root):
         raise SystemExit("ffmpeg is required to make bgm.mp3")
     folder = os.path.join(root, "sound")
     os.makedirs(folder, exist_ok=True)
-    write_wav(os.path.join(folder, "change.wav"), click(edition["click"]))
+    change = os.path.join(folder, "change.wav")
+    if edition["click"] == "latch":
+        shutil.copyfile(os.path.join(SOUND, "latch.wav"), change)
+    else:
+        write_wav(change, click(edition["click"]))
+    if edition["music"] in RECORDINGS:
+        shutil.copyfile(os.path.join(SOUND, RECORDINGS[edition["music"]]), os.path.join(folder, "bgm.mp3"))
+        return
     with tempfile.TemporaryDirectory() as tmp:
         raw = os.path.join(tmp, "bgm.wav")
         write_wav(raw, master(TRACKS[edition["music"]]()))

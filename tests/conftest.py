@@ -41,7 +41,8 @@ def out(tmp_path_factory, request):
             time.sleep(.1)
         raise RuntimeError("the shared build did not finish") from None
     n = len(EDITIONS)
-    with concurrent.futures.ProcessPoolExecutor(min(3, n)) as pool:
+    # The audio masters need large FFT buffers even with a single pytest worker.
+    with concurrent.futures.ProcessPoolExecutor(min(int(os.environ.get("ARRAKIS_JOBS", 3)), n)) as pool:
         list(pool.map(builder.build, [os.path.join(HERE, "editions", e + ".json") for e in EDITIONS], [str(folder)] * n, ["tester"] * n, [True] * n))
     done.touch()
     return str(folder)
