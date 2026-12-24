@@ -436,8 +436,9 @@ def card_liner():
 
 
 import caladan as cal  # noqa: E402
+import places  # noqa: E402
 
-SHOTS = {f.__name__: f for f in (boot, rider, throne, card_knife, card_liner, *cal.SHOTS, walkers, field, figure, mouth, card_steps, card_dune, card_thopter, card_hall, card_thumper,
+SHOTS = {f.__name__: f for f in (boot, rider, throne, card_knife, card_liner, *cal.SHOTS, *places.SHOTS, walkers, field, figure, mouth, card_steps, card_dune, card_thopter, card_hall, card_thumper,
                                   giedi, gp_sun, gp_arena, gp_corridor, gp_fins, arrakeen)}
 
 if __name__ == "__main__":

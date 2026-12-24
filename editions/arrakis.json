@@ -8,7 +8,7 @@
   "click": "thumper",
   "colors": {
     "ink": "#0B0806", "background": "#1A130D", "bar": "#0A0705", "panel": "#1C1510", "border": "#6E5A46",
-    "text": "#F3E9DA", "muted": "#B9A791",
+    "text": "#F3E9DA", "muted": "#C4B39D",
     "selection": "#5A4129", "selection_end": "#1E150E", "selection_text": "#FFFFFF",
     "accent": "#E8B77C", "accent_text": "#1A0F06", "danger": "#F0705A", "stone": "#B4977A"
   }

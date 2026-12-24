@@ -53,6 +53,11 @@ ERRORS = {
     "font outside the card's": (lambda f: edit(f, lambda c: c["list"].update(font="/usr/share/x.ttf")), "not one of the fonts"),
     "font is not a font": (lambda f: put(f, "ArrakisText.ttf", b"no"), "does not open"),
     "damaged picture": (lambda f: put(f, "skin/bg-title.png", b"\x89PNG\r\n\x1a\nbroken"), "does not open"),
+    "damaged icon": (lambda f: put(f, "icons/gb.png", b"not a picture"), "icons/gb.png does not open"),
+    "cut app icon": (lambda f: os.truncate(f + "/icons/app/clock.png", 900), "icons/app/clock.png does not open"),
+    "damaged poster": (lambda f: put(f, "consoles/_default.png"), "consoles/_default.png does not open"),
+    "damaged preview": (lambda f: put(f, "preview.png"), "preview.png does not open"),
+    "size is a word": (lambda f: edit(f, lambda c: c["hint"].update(size="big")), "whole number of pixels"),
     "wrong background": (lambda f: save(f, "background", (320, 240)), "must be 640x480"),
     "wrong header icon": (lambda f: save(f, "header/games", (24, 24)), "must be 20x20"),
     "giant picture": (lambda f: save(f, "pop-bg", (2400, 10)), "refuses more than 2000 px"),
@@ -75,6 +80,9 @@ WARNINGS = {
     "leftovers": (lambda f: put(f, "skin/.DS_Store"), "leftovers"),
     "odd size": (lambda f: save(f, "icon-A-54", (54, 54)), "unusual sizes"),
     "font without accents": (lambda f: edit(f, lambda c: c["hint"].update(font="/mnt/SDCARD/miyoo/app/BPreplayBold.otf")), "no accented letters"),
+    "small text": (lambda f: edit(f, lambda c: c["hint"].update(size=13)), "small text"),
+    "pale hints": (lambda f: edit(f, lambda c: c["hint"].update(color="#303540")), "hint.color has a contrast"),
+    "tile of another size": (lambda f: Image.new("RGB", (72, 72)).save(f + "/icons/rapp/wide.png"), "tiles are 192x72"),
     "no preview": (lambda f: os.path.exists(f + "/preview.png") and os.remove(f + "/preview.png"), "no preview.png"),
 }
 
@@ -91,6 +99,16 @@ def test_warning(copy, case):
     breakage, message = WARNINGS[case]
     breakage(copy)
     assert any(message in w for w in validate(copy)[0][1].warnings), validate(copy)[0][1].warnings
+
+
+def test_a_font_without_a_language_is_named(copy):
+    """A Latin font leaves Japanese and Greek menus empty: say so, but it is no mistake."""
+    from PIL import ImageFont
+    default = ImageFont.load_default(20).path
+    default.seek(0)
+    put(copy, "ArrakisText.ttf", default.read())
+    note = [n for n in validate(copy)[0][1].notes if "letters are missing" in n]
+    assert note and "Japanese" in note[0] and "Vietnamese" in note[0]
 
 
 def link_entry():

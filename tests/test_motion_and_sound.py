@@ -71,6 +71,15 @@ def test_music_survives_the_single_speaker(theme):
     assert abs(10 * np.log10(np.mean(sound[0] ** 2) / np.mean(sound[1] ** 2))) < 2, "one side is louder"
 
 
+def test_a_tiny_speaker_can_play_it(theme):
+    """It gives almost nothing below 200 Hz: a track that lives down there would be silent on the device."""
+    sound = decoded(theme.file("sound", "bgm.mp3"))
+    bass = audio.bands(sound.mean(0), 150)[0]
+    assert np.mean(bass ** 2) < .40 * np.mean(sound.mean(0) ** 2), "too much bass"
+    heard = audio.loudness(audio.bands(sound, 450)[1])
+    assert -29.5 < heard < -25, "the themes should sound equally loud on the device"
+
+
 def test_every_theme_has_its_own_music_and_motion():
     editions = [builder.load_edition(os.path.join(HERE, "editions", e + ".json")) for e in EDITIONS]
     for key in ("music", "charging", "plates"):

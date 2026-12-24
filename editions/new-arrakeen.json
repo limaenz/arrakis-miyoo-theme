@@ -3,13 +3,13 @@
   "description": "The capital at dusk, amber and black. For RedOnion and stock Onion.",
   "wordmark": "NEW ARRAKEEN",
   "plates": "new-arrakeen",
-  "background_level": 70,
+  "background_level": 60,
   "charging": "spice",
   "music": "throne",
   "click": "thumper",
   "colors": {
     "ink": "#080302", "background": "#150904", "bar": "#070302", "panel": "#190C07", "border": "#77492E",
-    "text": "#F6E4D2", "muted": "#C39A7C",
+    "text": "#F6E4D2", "muted": "#CFA88B",
     "selection": "#6A2F14", "selection_end": "#1E0D06", "selection_text": "#FFFFFF",
     "accent": "#F08A3C", "accent_text": "#1A0802", "danger": "#FF6A55", "stone": "#A8693F"
   }

@@ -14,6 +14,7 @@ import numpy as np
 
 RATE = 48000
 LOUDNESS = -22  # LUFS, the same for every edition
+AUDIBLE = .62   # strength of what lies above 450 Hz against what lies below: what the speaker plays
 HIJAZ = [0, 1, 4, 5, 7, 8, 10]    # the desert
 DORIAN = [0, 2, 3, 5, 7, 9, 10]   # the sea
 # formants: (centre, width, level)
@@ -29,6 +30,36 @@ PIPE = ((900, 260, .9), (1500, 300, 1), (2600, 400, .7), (3900, 600, .35))      
 def fast(n):
     """Next power of two: transforms of other lengths can be many times slower."""
     return 1 << (n - 1).bit_length()
+
+
+def bands(sound, *edges):
+    """Split into bands that add up to the original again."""
+    n = sound.shape[-1]
+    size = fast(n)
+    f = np.maximum(np.fft.rfftfreq(size, 1 / RATE), 1)
+    spectrum, out, below = np.fft.rfft(sound, size), [], 0
+    for edge in edges:
+        upto = 1 / (1 + (f / edge) ** 4)
+        out.append(np.fft.irfft(spectrum * (upto - below), size)[..., :n])
+        below = upto
+    return [*out, np.fft.irfft(spectrum * (1 - below), size)[..., :n]]
+
+
+def rms(sound):
+    return np.sqrt(np.mean(sound ** 2)) + 1e-12
+
+
+def for_the_speaker(out):
+    """A speaker the size of a coin plays almost nothing below 200 Hz. The ear finds a low note from its overtones alone, so the
+    bass gives up part of its power and gets overtones instead; then every track gets the same share of what the speaker does play."""
+    low, middle, high = bands(out, 170, 450)
+    push = low.mean(0) / rms(low) * .9
+    bent = np.tanh(push + .45) - np.tanh(.45)                                           # uneven bending: octave and fifth above it
+    over = bands(bent, 210, 1100)[1]
+    out = low * .52 + middle + high + over * (.55 * rms(low) / rms(over))
+    low, high = bands(out, 450)
+    share = rms(high) / rms(low)
+    return low + high * np.clip(AUDIBLE / share, .8, 2.2)
 
 
 def ramp(t, start, end):
@@ -256,8 +287,9 @@ class Track:
             wet *= np.sqrt(np.mean(self.wet[side] ** 2) / max(np.mean(wet ** 2), 1e-12))
             out[side] += 1.05 * wet
         # the speaker plays nothing useful below 80 Hz, and a little less mud leaves room for the voice
-        shape = 1 / (1 + (80 / np.maximum(f, 1)) ** 6) * (1 - .22 * np.exp(-((np.log2(np.maximum(f, 1) / 310)) / .7) ** 2)) / (1 + (f / 15000) ** 8)
+        shape = 1 / (1 + (90 / np.maximum(f, 1)) ** 6) * (1 - .22 * np.exp(-((np.log2(np.maximum(f, 1) / 310)) / .7) ** 2)) / (1 + (f / 15000) ** 8)
         out = np.stack([np.fft.irfft(np.fft.rfft(ch, size) * shape, size)[:self.n] for ch in out])
+        out = for_the_speaker(out)
         # glue: the loud passages lean back, slowly and together
         block = RATE // 50
         level = np.sqrt(np.mean((out[:, :self.n // block * block] ** 2).reshape(2, -1, block), axis=(0, 2)))

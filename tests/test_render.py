@@ -22,7 +22,7 @@ def render(theme, out):
 @pytest.mark.parametrize("edition", EDITIONS)
 def test_every_screen_looks_as_documented(edition, out, tmp_path):
     screens = render(Theme(edition, out).path, tmp_path / "shots")
-    assert len(screens) == 12
+    assert len(screens) == 15
     for name, now in screens.items():
         assert now.shape == (480, 640, 3)
         with Image.open(os.path.join(HERE, "docs", "images", edition, name)) as im:
@@ -57,5 +57,5 @@ def test_the_menu_still_opens_with(damage, out, tmp_path):
     shutil.copytree(Theme("arrakis", out).path, folder)
     damage(folder)
     screens = render(folder, tmp_path / "shots")
-    assert len(screens) == 12
+    assert len(screens) == 15
     assert all(s.std() > 5 for s in screens.values()), "a blank screen"

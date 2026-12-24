@@ -535,6 +535,96 @@ def lens(s, code):
     s.poly((78, 84), (88, 74), (116, 108), (104, 120))
 
 
+def jaguar(s, code):
+    """A heavy pad with a telephone's worth of keys."""
+    s.curve((8, 40), (30, 26), (60, 30), (90, 26), (112, 40), (118, 78), (104, 100), (84, 92), (78, 108), (42, 108), (36, 92), (16, 100), (2, 78))
+    s.disc(26, 54, 15, SIDE)
+    s.cross(26, 54, 10, 8)
+    for x, y in ((84, 66), (95, 56), (106, 46)):
+        s.disc(x, y, 6, RAISED)
+    s.box(41, 58, 79, 102, 3, SIDE)
+    for row in range(4):
+        for col in range(3):
+            s.box(43.5 + col * 11.5, 61 + row * 10, 53.5 + col * 11.5, 69 + row * 10, 2, RAISED)
+
+
+def calculator(s, code):
+    s.box(28, 4, 92, 124, 9)
+    s.box(33, 9, 87, 47, 4, SIDE)
+    s.screen(37, 13, 83, 42, code)
+    for row in range(7):
+        for col in range(5):
+            s.box(33.5 + col * 10.8, 53 + row * 9.6, 42.5 + col * 10.8, 60 + row * 9.6, 1.5, RAISED if (row + col) % 4 else SIDE)
+
+
+def phone(s, code):
+    s.box(34, 4, 86, 124, 14)
+    s.box(39, 14, 81, 58, 4, SIDE)
+    s.screen(42, 17, 78, 55, code)
+    s.disc(60, 69, 8, SIDE)
+    s.disc(60, 69, 4.5, RAISED)
+    for row in range(4):
+        for col in range(3):
+            s.box(41 + col * 13, 82 + row * 9.4, 52 + col * 13, 89 + row * 9.4, 3, RAISED)
+
+
+def tablet(s, code):
+    """A Palm: mostly glass."""
+    s.box(24, 4, 96, 124, 10)
+    s.box(30, 11, 90, 98, 4, SIDE)
+    s.screen(33, 14, 87, 78, code)
+    s.stroke((60, 81), (60, 95), w=2)
+    for x, r in ((36, 5), (51, 4), (69, 4), (84, 5)):
+        s.disc(x, 110, r, RAISED)
+
+
+def memory(s, code):
+    """A memory card that is also a console."""
+    s.box(32, 6, 88, 124, 10)
+    s.box(44, 2, 76, 14, 3, SIDE)
+    s.box(38, 22, 82, 62, 4, SIDE)
+    s.screen(41, 25, 79, 59, code)
+    s.cross(49, 86, 9, 7)
+    for x, y in ((69, 90), (80, 82)):
+        s.disc(x, y, 5, RAISED)
+    s.stroke((50, 110), (58, 110), w=3, fill=RAISED)
+    s.stroke((63, 110), (71, 110), w=3, fill=RAISED)
+
+
+def card(s, code):
+    """A console the size of a bank card."""
+    s.box(26, 26, 94, 122, 6)
+    s.box(36, 33, 84, 64, 3, SIDE)
+    s.screen(39, 36, 81, 61, code)
+    s.cross(46, 92, 10, 7)
+    for x, y in ((72, 97), (84, 89)):
+        s.disc(x, y, 5.5, RAISED)
+
+
+def deck(s, code):
+    """A box with a lid for discs, seen from above."""
+    s.box(6, 18, 114, 116, 7)
+    s.disc(60, 60, 38, SIDE)
+    s.disc(60, 60, 34, BODY)
+    s.disc(60, 60, 12, SIDE)
+    s.disc(60, 60, 5, CUT)
+    s.box(12, 100, 108, 112, 3, SIDE)
+    s.text(60, 106, code, 60, 9, RAISED)
+    s.disc(18, 28, 4, RAISED)
+    s.disc(102, 28, 4, RAISED)
+
+
+def cassette(s, code):
+    s.box(4, 30, 116, 108, 6)
+    s.box(14, 38, 106, 84, 4, SIDE)
+    s.box(20, 42, 100, 56, 2, RAISED)
+    s.text(60, 49, code, 60, 10, CUT)
+    for x in (40, 80):
+        s.disc(x, 70, 10, CUT)
+        s.disc(x, 70, 5, RAISED)
+    s.poly((30, 108), (36, 92), (84, 92), (90, 108), fill=SIDE)
+
+
 # icon file name: (machine, code, folder under Emu/ that uses it)
 CONSOLES = {
     "32X": (mushroom, "32X", "thirtytwox"), "5200": (a5200, "5200", "fiftytwohundred"), "7800": (proline, "7800", "seventyeighthundred"),
@@ -557,8 +647,54 @@ CONSOLES = {
 }
 
 
+# relics that only the Expert section shows: (machine, code)
+EXTRA = {
+    "a800": (breadbin, "800"), "bk": (breadbin, "BK"), "to7": (breadbin, "TO7"), "jaguar": (jaguar, "JAG"), "x68": (tower, "X68"), "pcfx": (tower, "FX"),
+    "pc98": (monitor, "PC98"), "pc88": (monitor, "PC88"), "x1": (monitor, "X1"), "ti83": (calculator, "TI83"), "uze": (cartridge, "UZE"), "vmu": (memory, "VMU"),
+    "ardu": (card, "ARDU"), "3do": (deck, "3DO"), "cd32": (deck, "CD32"), "ld": (deck, "LASER"), "j2me": (phone, "J2ME"), "pda": (tablet, "PALM"),
+    "nx": (upright, "NX"), "love": (cartridge, "LOVE"), "uw8": (cartridge, "UW8"), "chai": (cartridge, "CHAI"), "rpg": (floppy, "RPG"), "puzzle": (floppy, "PZL"),
+    "brawl": (cabinet, "BOR"), "tape": (cassette, "GME"),
+}
+
+# Expert has one entry per emulator. picture in icons/rapp: (relic, name, what sets it apart, folders under RApp/)
+EXPERT = {
+    "advancemame": ("arcade", "Advance", "MAME", ("advancemame",)), "arcade": ("arcade", "Arcade", "FB Alpha", ("arcade",)),
+    "fba2012": ("cps1", "FBA", "2012", ("fba2012",)), "fbneo": ("cps2", "FB Neo", "Arcade", ("fbneo",)), "mbamini": ("cps3", "MBA", "Mini", ("mba-mini",)),
+    "mame2000": ("arcade", "MAME", "2000", ("mame2000",)), "mame2003": ("arcade", "MAME", "2003", ("mame2003",)),
+    "mame2003-xtreme": ("arcade", "MAME", "2003 Xtreme", ("mame2003-xtreme",)), "daphne": ("ld", "Daphne", "Laserdisc", ("daphne",)),
+    "openbor": ("brawl", "OpenBOR", "Beats of Rage", ("openbor",)), "gngeo": ("neogeo", "GnGeo", "Neo Geo", ("gngeo",)),
+    "arduous": ("ardu", "Arduous", "Arduboy", ("arduous",)), "uzem": ("uze", "Uzem", "Uzebox", ("uzem",)), "vemulator": ("vmu", "VeMUlator", "VMU", ("vemulator",)),
+    "5200": ("5200", "Atari", "5200", ()), "atari5200": ("5200", "Atari", "5200", ("atari5200",)), "atari800": ("a800", "Atari", "800", ("atari800",)),
+    "atarist": ("atarist", "Atari", "ST", ("atarist",)), "jaguar": ("jaguar", "Jaguar", "Atari", ("jaguar",)),
+    "mednafen_lynx": ("lynx", "Lynx", "Mednafen", ("mednafen_lynx",)), "bk": ("bk", "BK", "Elektronika", ("bk",)),
+    "puae-xtreme": ("amiga", "Amiga", "PUAE Xtreme", ("puae-xtreme",)), "uae4arm": ("amiga", "Amiga", "UAE4ARM", ("uae4arm",)),
+    "uae4arm_cd32": ("cd32", "Amiga", "CD32", ("uae4arm_cd32",)), "frodo": ("c64", "Frodo", "C64", ("frodo",)), "x1": ("x1", "X1", "Sharp", ("x1",)),
+    "X68000": ("x68", "X68000", "Sharp", ("x68000",)), "quasi88": ("pc88", "PC-88", "Quasi88", ("quasi88",)),
+    "nekop2": ("pc98", "PC-98", "Neko 2", ("nekop2",)), "nekop2kai": ("pc98", "PC-98", "Neko 2 Kai", ("nekop2kai",)),
+    "theodore": ("to7", "Theodore", "Thomson", ("theodore",)), "ti-83": ("ti83", "TI-83", "Calculator", ("ti-83",)), "mu": ("pda", "Mu", "Palm OS", ("mu",)),
+    "caprice32": ("cpc", "Caprice", "CPC", ("cpc",)), "zx81": ("zxs", "ZX81", "Sinclair", ("zx81",)), "fMSX": ("msx", "fMSX", "MSX", ("fmsx",)),
+    "blueMSX": ("msx", "blueMSX", "MSX", ("bluemsx",)), "dosbox_pure": ("dos", "DOSBox", "Pure", ("dos",)), "squirreljme": ("j2me", "Squirrel", "Java ME", ("sqirreljme", "squirreljme")),
+    "gme": ("tape", "Game Music", "Player", ("gme",)), "chai": ("chai", "ChaiLove", "Games", ("chai",)), "easyrpg": ("rpg", "EasyRPG", "2000 / 2003", ("easyrpg",)),
+    "lowresnx": ("nx", "LowRes", "NX", ("lowresnx",)), "lutro": ("love", "Lutro", "Lua games", ("lutro",)), "uw8": ("uw8", "MicroW8", "UW8", ("uw8",)),
+    "puzzlescript": ("puzzle", "Puzzle", "Script", ("puzzlescript",)), "scummvm": ("scummvm", "ScummVM", "Adventures", ("scummvm",)),
+    "FAKE08": ("pico", "PICO-8", "FAKE-08", ("pico",)), "pico-8": ("pico", "PICO-8", "RetroArch", ("pico-8",)),
+    "opera": ("3do", "Opera", "3DO", ("opera",)), "mednafen_pcfx": ("pcfx", "PC-FX", "Mednafen", ("mednafen_pcfx",)),
+    "beetlepce": ("pce", "PC Engine", "Beetle", ("beetlepce",)), "gearboy": ("gb", "Gearboy", "GB", ("gearboy",)),
+    "gearboygbc": ("gbc", "Gearboy", "GBC", ("gearboy_gbc",)), "TGB_Dual": ("gbc", "TGB Dual", "Two players", ("tgb_dual", "tgb_dual_gbc")),
+    "mednafen_gba": ("gba", "GBA", "Mednafen", ("mednafen_gba",)), "meteor": ("gba", "Meteor", "GBA", ("meteor",)), "gpsp": ("gba", "gpSP", "GBA", ()),
+    "vba_next": ("gba", "VBA", "Next", ("vba_next",)), "vbam": ("gba", "VBA", "M", ("vba_m",)), "nestopia": ("fc", "Nestopia", "NES", ("nestopia",)),
+    "chimerasnes": ("sfc", "Chimera", "SNES", ("chimerasnes",)), "snes9x": ("sfc", "Snes9x", "Current", ("snes9x",)), "snes9x2002": ("sfc", "Snes9x", "2002", ("snes9x2002",)),
+    "snes9x2005": ("sfc", "Snes9x", "2005", ("snes9x2005",)), "snes9x2005plus": ("sfc", "Snes9x", "2005 Plus", ("snes9x2005p",)),
+    "snes9x2010": ("sfc", "Snes9x", "2010", ("snes9x2010",)), "gearsystem_gg": ("gg", "Gearsystem", "GG", ("gearsystem_gg",)),
+    "gearsystem_ms": ("ms", "Gearsystem", "MS", ("gearsystem_ms",)), "genesis_plus_gx_gg": ("gg", "Genesis+", "GG", ("genesis_plus_gx_gg",)),
+    "genesis_plus_gx_md": ("md", "Genesis+", "MD", ("genesis_plus_gx_md",)), "genesis_plus_gx_ms": ("ms", "Genesis+", "MS", ("genesis_plus_gx_ms",)),
+    "genesis_plus_gx_hacks": ("md", "Genesis+", "Hacks", ("genesis_plus_gx_hacks",)), "genesis_plus_gx_segacd": ("segacd", "Genesis+", "CD", ("genesis_plus_gx_segacd",)),
+    "pcsx_rearmed": ("ps", "PCSX", "ReARMed", ("pcsx-rearmed",)), "swanstation": ("ps", "Swan", "Station", ("swanstation",)),
+}
+
+
 def draw(name, font_path=None, k=3):
-    machine, code, _ = CONSOLES[name]
+    machine, code = (CONSOLES.get(name) or EXTRA[name])[:2]
     sheet = Sheet(font_path, k)
     machine(sheet, code)
     return sheet.maps()

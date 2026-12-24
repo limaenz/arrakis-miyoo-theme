@@ -24,7 +24,8 @@ def sheet(pictures, columns, size, gap=8, color="#0D0D0D"):
 
 
 def main(author="limaenz"):
-    from arrakis.devices import APPS, CONSOLES
+    from arrakis.devices import APPS, CONSOLES, TILE
+    from arrakis.machines import EXPERT
     hero = []
     for file in sorted(os.listdir(os.path.join(HERE, "editions"))):
         name = file[:-5]
@@ -45,6 +46,8 @@ def main(author="limaenz"):
         sheet(art, 14, (90, 98), 6, edition["colors"]["background"]).save(os.path.join(target, "consoles.webp"), quality=90)
         art = [Image.open(os.path.join(theme, "icons", "app", n + ".png")) for n in APPS]
         sheet(art, 14, (74, 74), 14, edition["colors"]["background"]).save(os.path.join(target, "apps.webp"), quality=90)
+        art = [Image.open(os.path.join(theme, "icons", "rapp", n + ".png")) for n in EXPERT]
+        sheet(art, 6, TILE, 10, edition["colors"]["background"]).save(os.path.join(target, "expert.webp"), quality=90)
         hero += [(name, (events[0], events[1], shots[0]), shots[2], theme)]
     hero.sort(key=lambda h: ORDER.index(h[0]))
     sheet([p for column in zip(*(h[1] for h in hero)) for p in column], len(ORDER), (384, 288)).save(os.path.join(IMAGES, "hero.webp"), quality=88)

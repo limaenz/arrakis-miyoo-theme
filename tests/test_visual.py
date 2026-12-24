@@ -5,11 +5,13 @@ import struct
 
 import numpy as np
 import pytest
+from conftest import HERE
 from PIL import Image, ImageFont
-from validate import USUAL, color, contrast, luma
+from validate import LANGUAGES, SMALLEST, USUAL, color, contrast, luma, validate
 
 from arrakis import plates
-from arrakis.devices import APPS, CONSOLES, POSTER
+from arrakis.devices import APPS, CONSOLES, POSTER, TILE
+from arrakis.machines import EXPERT
 
 
 def picture(theme, name):
@@ -28,8 +30,24 @@ def test_text_is_readable_on_every_page_of_the_background(theme):
     bright = area[np.argsort(area @ [.2126, .7152, .0722])[-int(len(area) * .001):]].mean(0)  # brightest 0.1 %
     c = theme.config
     assert contrast(color(c["list"]["color"]), bright) >= 4.5
-    assert contrast(color(c["list"]["valuecolor"]), bright) >= 3
-    assert contrast(color(c["grid"]["color"]), bright) >= 3
+    assert contrast(color(c["list"]["valuecolor"]), bright) >= 4.5
+    assert contrast(color(c["grid"]["color"]), bright) >= 4.5
+
+
+def test_no_text_is_small(theme):
+    """The screen is 3.5 inches wide: letters under 16 pixels are smaller than those of a newspaper."""
+    c = theme.config
+    sizes = {"title": c["title"]["size"], "hint": c["hint"]["size"], "list": c["list"]["size"], "home and consoles": c["grid"]["grid1x4"], "emulators": c["grid"]["grid3x4"],
+             "battery": c["batteryPercentage"]["size"]}
+    assert min(sizes.values()) > SMALLEST, sizes
+    assert sizes["title"] > sizes["hint"] and sizes["list"] > sizes["home and consoles"], "what matters most is largest"
+
+
+def test_console_names_fit_the_grid(theme):
+    """The menu cuts a name at the 156 px of its cell."""
+    face = ImageFont.truetype(theme.file(theme.config["grid"]["font"]), theme.config["grid"]["grid1x4"])
+    for name in ("Game Boy Advance", "Commodore Amiga", "Super Nintendo", "Atari 2600", "Master System", "Mega Drive"):
+        assert face.getlength(name) <= 156, name
 
 
 def test_header_and_footer_are_readable(theme):
@@ -74,6 +92,14 @@ def test_home_labels_are_readable_on_the_photographs(theme):
             area = np.asarray(picture(theme, f"ic-{name}-{state}").convert("RGB")).astype(float)[214:238, 20:136].reshape(-1, 3)
             bright = area[np.argsort(area @ [.2126, .7152, .0722])[-len(area) // 50:]].mean(0)
             assert contrast(color(theme.config["grid"][key]), bright) >= least, (name, state)
+
+
+def test_signs_stand_out_on_the_photographs(theme):
+    for name in ("recent", "favorite", "game", "retroarch", "app", "setting"):
+        for state, tint in (("f", theme.colors["text"]), ("n", theme.colors["muted"])):
+            area = np.asarray(picture(theme, f"ic-{name}-{state}").convert("RGB")).astype(float)[176:201, 65:91].reshape(-1, 3)
+            around = area[np.argsort(area @ [.2126, .7152, .0722])[:len(area) // 2]].mean(0)  # the darker half is what lies behind the lines
+            assert contrast(color(tint), around) >= 3, (name, state)
 
 
 def test_dialog_and_buttons_are_readable(theme):
@@ -163,12 +189,41 @@ def test_fonts_are_not_thickened_or_slanted_by_the_menu(theme):
         assert selection & 0b100001 == 0b100001 and style & 3 == 3, font
 
 
-def test_console_icons_are_all_different(theme):
+@pytest.mark.parametrize("pack,names", [("icons", CONSOLES), ("icons/app", APPS)])
+def test_icons_are_all_different(theme, pack, names):
     seen = {}
-    for name in CONSOLES:
-        data = Image.open(theme.file("icons", name + ".png")).tobytes()
+    for name in names:
+        data = Image.open(theme.file(pack, name + ".png")).tobytes()
         assert data not in seen, f"{name} equals {seen.get(data)}"
         seen[data] = name
+
+
+def test_expert_mode_has_its_own_tiles(theme):
+    """One per emulator that RedOnion brings; anything absent would show the system's coloured logo."""
+    for name, (_, _, _, folders) in EXPERT.items():
+        assert Image.open(theme.file("icons", "rapp", name + ".png")).size == TILE, name
+        for folder in folders:
+            assert folder == folder.lower(), "the menu looks for lower case"
+            assert Image.open(theme.file("skin", "header", "consoles", "expert", folder + ".png")).size == (32, 32), folder
+    assert len(EXPERT) >= 73
+
+
+def test_keyboard_wears_the_theme(theme):
+    """Sizes of the stock pictures: the menu places them without scaling."""
+    for name, size in {"icon-OK": (54, 26), "icon-L2": (24, 24), "icon-R2": (24, 24), "icon-shift": (22, 20), "icon-shift-active": (22, 20), "icon-abc": (36, 36),
+                       "icon-character": (32, 32), "icon-delete": (32, 32), "icon-space": (36, 8), "icon-y": (24, 24), "list-num": (90, 14), "num-bg": (44, 24),
+                       "progress-dot": (8, 8)}.items():
+        assert picture(theme, name).size == size, name
+    strip = np.asarray(picture(theme, "list-num").getchannel("A"))
+    assert all(strip[:, 9 * k:9 * k + 9].max() > 150 for k in range(10)), "a digit is missing"
+
+
+def test_saving_sign_is_visible(theme):
+    """The hourglass has to stand out from the sky behind it, bright or dark."""
+    im = np.asarray(picture(theme, "extra/Screen_Off_Save").convert("RGB")).astype(float)
+    sky = np.concatenate([im[38:82, 540:552].reshape(-1, 3), im[38:82, 604:616].reshape(-1, 3)]).mean(0)
+    sign = im[77, 578]  # the middle of its lower bar
+    assert contrast(sign, sky) >= 4.5
 
 
 @pytest.mark.parametrize("language,sample", [
@@ -179,6 +234,17 @@ def test_fonts_have_the_letters_of(theme, language, sample):
         face = ImageFont.truetype(theme.file(font), 30)
         empty = bytes(face.getmask("\U000F1234"))
         assert not [ch for ch in sample if bytes(face.getmask(ch)) == empty], (font, language)
+
+
+def test_fonts_have_the_letters_of_every_menu_language(theme):
+    """menu-characters.txt holds every character of RedOnion's language files, but for the two that its menu cannot draw: Arabic and Bengali."""
+    with open(os.path.join(HERE, "tools", "menu-characters.txt"), encoding="utf-8") as f:
+        wanted = {ch for ch in f.read() if ord(ch) > 32}
+    for font in ("ArrakisDisplay.ttf", "ArrakisText.ttf"):
+        face = ImageFont.truetype(theme.file(font), 20)
+        empty = bytes(face.getmask("\U000F1234"))
+        assert not [ch for ch in wanted | set("".join(LANGUAGES.values())) if bytes(face.getmask(ch)) == empty], font
+    assert not [n for n in validate(theme.path)[0][1].notes if "letters are missing" in n]
 
 
 def test_numerals_are_distinct_and_equally_wide(theme):
@@ -206,6 +272,18 @@ def test_nothing_is_left_blank(theme):
                 assert im.getchannel("A").getextrema()[1] > 200, f
 
 
+def test_no_theme_borrows_another_theme_s_scenes():
+    """Night, Giedi Prime and New Arrakeen once showed Arrakis in other colours. Compare the shapes: small, grey, equally bright."""
+    from arrakis.skin import CARDS
+    seen = {}
+    for look in plates.LOOKS:
+        for name in ("boot", "off", "save", "background", *CARDS):
+            small = plates.crop(plates.plate(look, name), 24, 32) @ plates.LUMA
+            seen[look, name] = (small - small.mean()) / (small.std() + 1e-6)
+    pairs = [(a, b) for a in seen for b in seen if a < b and (seen[a] * seen[b]).mean() > .97]
+    assert len(pairs) <= 1, pairs
+
+
 def test_every_look_has_every_photograph():
     from arrakis.skin import CARDS
     for look in plates.LOOKS:
@@ -213,6 +291,8 @@ def test_every_look_has_every_photograph():
             assert plates.plate(look, name).shape == (480, 640, 3), (look, name)
         for name in CONSOLES:
             assert plates.plate(look, "relics/" + name).shape == (200, 200, 3) and plates.plate(look, "posters/" + name).shape == (390, 294, 3), (look, name)
+        for name in {relic for relic, _, _, _ in EXPERT.values()}:
+            assert plates.plate(look, "relics/" + name).shape == (200, 200, 3), (look, name)
         for name in CARDS:
             h, w = plates.plate(look, name).shape[:2]
             assert h >= 480 and w >= 264, (look, name)

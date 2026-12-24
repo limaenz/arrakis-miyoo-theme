@@ -1,4 +1,13 @@
+Arrakis Display and Arrakis Text are modified versions of the fonts below, put together by tools/build_font.py.
+
+Latin, Cyrillic, numerals - Jost*:
 Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type)
+
+Greek - Didact Gothic:
+Copyright (c) 2009, 2010, 2011 Daniel Johnson (<il.basso.buffo@gmail.com>).
+
+Japanese, Chinese and Korean - Noto Sans JP, SC, TC and KR:
+Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

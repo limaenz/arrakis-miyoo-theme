@@ -47,7 +47,7 @@ tools/preview.sh "dist/My Theme by Your Name" out
 2. **Change only the colours first** and look at the preview. That already gives a different theme.
 3. **Then change shapes:** glyphs in [glyphs.py](../arrakis/glyphs.py), cards and bars in [skin.py](../arrakis/skin.py), photographs in [plates](../arrakis/plates).
 4. **Then sound:** [audio.py](../arrakis/audio.py), or your own files.
-5. **Look at all 12 screens.** Problems are rarely on the home screen: check the dialog, the context menu, ten rows, the cover and the languages.
+5. **Look at all 15 screens.** Problems are rarely on the home screen: check the dialog, the context menu, ten rows, the cover, Expert mode and a language with long words.
 6. **Validate, pack and try it on a device.**
 
 An edition file accepts:
@@ -59,7 +59,7 @@ An edition file accepts:
 | `charging` | `worm` (needs `charging00` to `charging23` in the plates), `moons`, `eclipse`, `spice`, `rings` |
 | `music` | `caravan`, `moons`, `foundry`, `throne`, `tides` |
 | `click` | `thumper`, `drop`, `anvil` |
-| `background_level` | Optional: brightness of the lightest part of the page behind the lists, 0 to 255; 80 if absent |
+| `background_level` | Optional: brightness of the lightest part of the page behind the lists, 0 to 255; 68 if absent |
 | `colors` | 14 colours as `#RRGGBB` |
 
 To work with pictures instead of code, start from the official [Blueprint](https://github.com/OnionUI/Themes/tree/main/themes/Blueprint%20by%20Aemiii91).
@@ -118,6 +118,8 @@ Colours are always `#RRGGBB`. [config.py](../arrakis/config.py) writes a complet
 | `batteryPercentage` | `visible`, `font`, `size`, `color`, `offsetX`, `offsetY`, `textAlign`, `fixed` |
 | `hideLabels.icons`, `hideLabels.hints` | Hide the home labels or the hints |
 
+Keep every size at 16 or more: the screen is 3.5 inches wide.
+
 **On RedOnion only**
 
 | Key | Values | What it does |
@@ -174,13 +176,19 @@ The screen is 640x480: title from y 0 to 59, list from 60 to 419, footer from 42
 | `header/*`, `header-badge` | **20x20**, **32x32** | Any other size is ignored |
 | `header/consoles/<folder>` | **32x32** | Named after the folder in `Emu`, in lower case |
 | `bg-btn-01-*`, `bg-btn-02-*`, `input` | 52x52, 112x52, 592x52 | Keyboard |
+| `icon-shift`, `icon-shift-active`, `icon-abc`, `icon-character` | 22x20, 22x20, 36x36, 32x32 | Keys: capitals off and on, letters, symbols |
+| `icon-OK`, `icon-space`, `icon-delete` | 54x26, 36x8, 32x32 | Keys. The drawing of the first two sits at the right of the picture: the menu moves them left |
+| `icon-L2`, `icon-R2`, `icon-y` | 24x24 | Small signs on the keys that a button also presses |
+| `list-num`, `num-bg` | 90x14, 44x24 | The digits 0 to 9, each 9 px wide, and the plate behind a counter |
+| `header/consoles/expert/<folder>` | 32x32 | Header of a list in Expert mode; the folder's name in `RApp`, in lower case |
 | `extra/bootScreen`, `Screen_Off`, `Screen_Off_Save`, `lowBat` | 640x480 | See [Events](#events) |
 | `extra/lum0` to `lum10` | 40x369 | Brightness bar |
 | `extra/gs-top-bar`, `gs-bottom-bar` | 640x40 | GameSwitcher; without them it uses the header and footer |
 | `extra/toggle-on`, `-off` | 68x48 | Switches in Tweaks |
 
 **Icons:** consoles 120x130 in `icons/`, apps 74x74 in `icons/app/`. In the grid the console's name is written over the last 25 rows or so of the icon,
-so keep the drawing above them. Without an `icons` folder, applying the theme with icons enabled brings back the default ones.
+so keep the drawing above them. Expert mode shows 192x72 tiles from
+`icons/rapp/`; the names are those in each `RApp/*/config.json`, and the ones you leave out keep the system's coloured logos. Without an `icons` folder, applying the theme with icons enabled brings back the default ones.
 
 ## Console pictures
 
@@ -269,7 +277,7 @@ What the system shows or plays when something happens:
 
 - **Volume:** both follow Menu sound (0 to 20). There is no separate volume, so balance the two files.
 - **Loop:** an MP3 adds a short gap when it repeats. Start and end in silence, or a sustained sound will stumble.
-- **Speaker:** it is tiny. Leave out what is below 90 Hz and give low notes some harmonics.
+- **Speaker:** it is tiny. It plays almost nothing below 200 Hz. Leave out what is below 90 Hz, give low notes some overtones, and compare tracks by what lies above 450 Hz.
 - **Convert:** `ffmpeg -i music.wav -ar 48000 -ac 1 -b:a 96k -map_metadata -1 bgm.mp3`
 - **Rights:** use your own music or music with a free licence. The official repository removes themes when an owner complains. For a track you own, on your own card, there is [use_my_music.py](../tools/use_my_music.py).
 

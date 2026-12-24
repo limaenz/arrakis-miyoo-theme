@@ -46,7 +46,7 @@ def background(edition):
     y, x = np.mgrid[0:480, 0:640]
     im = im * (1 - .34 * np.clip(1 - np.hypot((x - 420) / 460, (y - 215) / 210), -1, 0) ** 2)[..., None]
     light = im @ LUMA
-    level = edition.get("background_level", 80)
+    level = edition.get("background_level", 68)
     im = im * (level / np.percentile(light[60:420], 99.7))
     return im * (np.minimum(im @ LUMA, level * 1.05) / np.maximum(im @ LUMA, 1))[..., None]  # stars must not outshine a word
 

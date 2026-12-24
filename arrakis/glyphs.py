@@ -55,6 +55,18 @@ def spice(p):
             p.line(*points, points[0], w=.035)
 
 
+def melange(p):
+    """The same crystals for small sizes: three of them."""
+    r = .235
+    for x, y, full in ((.29, .5, 0), (.655, .29, 1), (.655, .71, 0)):
+        points = [(x + r * COS(k * math.pi / 3), y + r * SIN(k * math.pi / 3)) for k in range(6)]
+        if full:
+            p.poly(*points)
+        else:
+            inner = [(x + (r - .035) * COS(k * math.pi / 3), y + (r - .035) * SIN(k * math.pi / 3)) for k in range(6)]
+            p.line(*inner, inner[0], w=.08)
+
+
 def gear(p, eye=True):
     p.circle(.5, .5, .33, .1)
     for k in range(8):
@@ -98,6 +110,12 @@ def hood(p):
     p.erase(*curve([(.5, .2), (.65, .28), (.69, .48), (.64, .7), (.5, .8), (.36, .7), (.31, .48), (.35, .28)]))
     for s in (-1, 1):
         p.poly((.5 + s * .05, .5), (.5 + s * .11, .455), (.5 + s * .17, .47), (.5 + s * .11, .53))
+
+
+def hood_off(p):
+    hood(p)
+    p.erase((.02, .16), (.10, .08), (.98, .90), (.90, .98))
+    p.line((.10, .12), (.92, .92), w=.07)
 
 
 def drop(p):
@@ -288,6 +306,110 @@ def cabinet(p):
     p.poly((.22, .06), (.78, .06), (.78, .5), (.9, .62), (.82, .94), (.18, .94), (.1, .62), (.22, .5))
     p.erase((.31, .18), (.69, .18), (.69, .46), (.31, .46))
     p.erase((.3, .6), (.7, .6), (.7, .66), (.3, .66))
+
+
+def crate(p):
+    """A package, seen from its corner."""
+    top, left, right, foot = (.5, .08), (.12, .28), (.88, .28), (.5, .94)
+    p.line(top, right, (.88, .72), foot, (.12, .72), left, top, w=.075)
+    p.line(left, (.5, .49), right, w=.075)
+    p.line((.5, .49), foot, w=.075)
+    p.line((.31, .18), (.69, .385), w=.06)
+
+
+def press(p):
+    """A finger's worth of button, pushed."""
+    p.arc(.5, .60, .34, 0, 360, .08)
+    p.circle(.5, .60, .17)
+    p.poly((.36, .06), (.64, .06), (.5, .22))
+
+
+def panes(p):
+    p.rect(.05, .14, .95, .86, .06, .08)
+    p.line((.5, .16), (.5, .84), w=.07)
+    for x in (.18, .62):
+        for y in (.34, .5, .66):
+            p.line((x, y), (x + .19, y), w=.065)
+
+
+def layout(p):
+    p.rect(.06, .10, .94, .34, .05)
+    p.rect(.06, .44, .40, .90, .05, .08)
+    p.rect(.52, .44, .94, .62, .05, .08)
+    p.rect(.52, .72, .94, .90, .05, .08)
+
+
+def page(p):
+    p.line((.18, .08), (.60, .08), (.82, .30), (.82, .92), (.18, .92), (.18, .08), w=.08)
+    p.poly((.58, .10), (.58, .33), (.80, .33))
+    for y in (.50, .63, .76):
+        p.line((.33, y), (.67, y), w=.065)
+
+
+def film(p):
+    p.rect(.05, .12, .95, .88, .05)
+    for x in (.12, .275, .43, .585, .74):
+        for y in (.18, .74):
+            p.erase((x, y), (x + .10, y), (x + .10, y + .08), (x, y + .08))
+    p.erase((.40, .36), (.66, .50), (.40, .64))
+
+
+def tape(p):
+    p.rect(.05, .18, .95, .82, .08, .08)
+    p.circle(.32, .47, .11, .08)
+    p.circle(.68, .47, .11, .08)
+    p.poly((.30, .80), (.36, .67), (.64, .67), (.70, .80))
+
+
+def renew(p):
+    p.arc(.5, .5, .37, -60, 100, .09)
+    p.arc(.5, .5, .37, 120, 280, .09)
+    p.poly((.56, .00), (.56, .28), (.76, .14))
+    p.poly((.44, 1.0), (.44, .72), (.24, .86))
+    p.circle(.5, .5, .10)
+
+
+def chip(p):
+    p.rect(.22, .22, .78, .78, .05, .08)
+    p.rect(.38, .38, .62, .62, .03)
+    for v in (.34, .5, .66):
+        p.line((v, .06), (v, .2), w=.07)
+        p.line((v, .8), (v, .94), w=.07)
+        p.line((.06, v), (.2, v), w=.07)
+        p.line((.8, v), (.94, v), w=.07)
+
+
+def blades(p):
+    """Two crysknives, crossed."""
+    for s in (-1, 1):
+        def at(x, y, s=s):
+            return .5 + s * (x - .5), y
+        p.poly(at(.10, .04), at(.30, .16), at(.70, .62), at(.62, .70), at(.18, .30))
+        p.line(at(.57, .76), at(.76, .57), w=.07)
+        p.line(at(.72, .72), at(.90, .90), w=.12)
+
+
+def dial(p):
+    p.arc(.5, .58, .40, 150, 390, .09)
+    p.line((.5, .58), (.68, .34), w=.09)
+    p.circle(.5, .58, .085)
+    p.line((.30, .90), (.70, .90), w=.07)
+
+
+def shift(p, full=False):
+    points = ((.5, .10), (.92, .52), (.70, .52), (.70, .88), (.30, .88), (.30, .52), (.08, .52))
+    if full:
+        p.poly(*points)
+    p.line(*points, points[0], w=.09)
+
+
+def shifted(p): shift(p, True)
+
+
+def backspace(p):
+    p.line((.06, .5), (.32, .22), (.94, .22), (.94, .78), (.32, .78), (.06, .5), w=.08)
+    p.line((.50, .39), (.72, .61), w=.08)
+    p.line((.72, .39), (.50, .61), w=.08)
 
 
 LETTERS = {  # drawn, so the buttons do not depend on a font

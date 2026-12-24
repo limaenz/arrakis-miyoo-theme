@@ -23,6 +23,13 @@ CARD_FONTS = {"BPreplayBold.otf", "Exo-2-Bold-Italic.ttf", "Exo-2-Bold-Italic_Un
               "wqy-microhei.ttc", "AdobeBlank.ttc", "AdobeBlank.ttf", "MicrosoftYaHeiGB.ttf"}
 NO_ACCENTS = {"BPreplayBold.otf"}
 LETTERS = "ãõáéíóúâêôàçñüöäßøåčšžłńğşţ"
+LANGUAGES = {  # letters the menu draws in each; a font without them shows nothing in their place
+    "Czech": "ěřůťďň", "Polish": "ąęśźżł", "Hungarian": "őű", "Romanian": "ăîțș", "Turkish": "ğışİ", "Vietnamese": "ăđơưạảấầẩậắặẹẻếềểệịọỏốồộớợụủứửự",
+    "Greek": "αβγδεζηθικλμνξοπρστυφχψωςάέήίόύώΑΒΓΔΣΦΨΩ", "Russian": "абвгдежзийклмнопрстуфхцчшщъыьэюяЖЩЭЮЯ", "Ukrainian": "іїєґІЇЄҐ", "Belarusian": "ўі",
+    "Japanese": "設定戻言語明音量消中あいうおかきけしすたてなにのはまるをアイウゲコスタテドナパプメモラリルレンー", "Korean": "게임설정뒤로선택언어밝기소리",
+    "Chinese, simplified": "游戏设置返回选择语言亮度音关闭", "Chinese, traditional": "遊戲設定返回選擇語言亮度音關閉",
+}
+SMALLEST = 16  # below this, letters on the 3.5-inch screen are hard to read
 MEDIA = {".png", ".json", ".ttf", ".otf", ".ttc", ".mp3", ".wav", ".txt", ".md", ".jpg"}
 MENU_MEMORY, FILE_LIMIT, ZIP_LIMIT = 32 * 2**20, 16 * 2**20, 200 * 2**20
 
@@ -98,7 +105,8 @@ class Report:
         except (OSError, ValueError) as e:
             self.error(f"config.json is missing or invalid: {e}")
             return self
-        for check in (self.check_config, self.check_pictures, self.check_contrast, self.check_charging, self.check_sound, self.check_package):
+        self.missing = {}
+        for check in (self.check_config, self.check_sizes, self.check_pictures, self.check_icons, self.check_contrast, self.check_charging, self.check_sound, self.check_package):
             check()
         return self
 
@@ -167,11 +175,30 @@ class Report:
         missing = "".join(ch for ch in LETTERS if bytes(face.getmask(ch)) == empty)
         if missing:
             self.warn(f"{where}: {font} has no {missing}")
+        for language, letters in LANGUAGES.items():
+            if any(bytes(face.getmask(ch)) == empty for ch in letters):
+                self.missing.setdefault(language, set()).add(font)
         try:
             if face.get_variation_axes():
                 self.warn(f"{where}: {font} is a variable font; the device only uses its default weight")
         except OSError:
             pass
+
+    def check_sizes(self):
+        """Type sizes, and the letters of the menu's languages."""
+        small = []
+        for section, key in (("title", "size"), ("hint", "size"), ("list", "size"), ("grid", "grid1x4"), ("grid", "grid3x4"), ("batteryPercentage", "size")):
+            size = self.section(section).get(key)
+            if size is None:
+                continue
+            if isinstance(size, bool) or not isinstance(size, int) or not 6 <= size <= 96:
+                self.error(f"{section}.{key} must be a whole number of pixels, not {size!r}")
+            elif size < SMALLEST:
+                small.append(f"{section}.{key} {size}")
+        if small:
+            self.warn(f"small text, hard to read on a 3.5-inch screen: {', '.join(small)} (at least {SMALLEST} is better)")
+        if self.missing:
+            self.notes.append("languages whose letters are missing from a font: " + ", ".join(sorted(self.missing)))
 
     # ------------------------------------------------------------ pictures
     def check_pictures(self):
@@ -216,7 +243,40 @@ class Report:
         if odd:
             self.warn(f"{len(odd)} pictures have unusual sizes, check them in a preview: {'; '.join(sorted(odd)[:4])}{'...' if len(odd) > 4 else ''}")
 
+    def check_icons(self):
+        """The icon pack, the carousel's pictures and the preview: none may be damaged."""
+        count = 0
+        for top in ("icons", "consoles", "system"):
+            for directory, _, files in os.walk(os.path.join(self.root, top)):
+                for file in sorted(files):
+                    path = os.path.join(directory, file)
+                    where = os.path.relpath(path, self.root).replace(os.sep, "/")
+                    if not file.lower().endswith(".png"):
+                        continue
+                    count += 1
+                    try:
+                        with Image.open(path) as im:
+                            im.load()
+                            size, kind = im.size, im.format
+                    except Exception as e:  # Pillow raises many types for damaged files
+                        self.error(f"{where} does not open ({e})")
+                        continue
+                    if kind != "PNG":
+                        self.warn(f"{where} is really a {kind}")
+                    if max(size) > 2000:
+                        self.error(f"{where} is {size[0]}x{size[1]}; the menu refuses more than 2000 px")
+                    elif where.startswith("icons/rapp/") and size != (192, 72):
+                        self.warn(f"{where} is {size[0]}x{size[1]}; Expert mode's tiles are 192x72")
+        if count:
+            self.notes.append(f"icons and console pictures: {count}")
+
     def check_contrast(self):
+        bar = self.picture("tips-bar-bg")
+        hint = color(self.section("hint").get("color"))
+        if bar and hint:
+            r, g, b, a = bar.getpixel((bar.width // 2, bar.height // 2))
+            if a >= 128 and contrast(hint, (r, g, b)) < 4.5:
+                self.warn(f"hint.color has a contrast of only {contrast(hint, (r, g, b)):.1f}:1 on tips-bar-bg")
         entries = self.section("list")
         base = color(entries.get("color"))
         bar = self.picture("bg-list-s")
@@ -301,9 +361,10 @@ class Report:
         else:
             try:
                 with Image.open(path) as im:
+                    im.load()
                     if im.size != (480, 360):
                         self.warn("preview.png should be 480x360")
-            except OSError as e:
+            except Exception as e:
                 self.error(f"preview.png does not open ({e})")
         if os.path.isdir(os.path.join(self.root, "consoles", "small")):
             self.error("do not ship consoles/small: RedOnion generates it")

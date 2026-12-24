@@ -18,7 +18,10 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(1, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import grade as g  # noqa: E402
+
+from arrakis.machines import EXTRA  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "arrakis", "plates")
 FRAMES = 24
@@ -48,21 +51,31 @@ LOOKS = {
 
 LOOKS["caladan"] = dict(haze=(.215, .275, .285), horizon=(.34, .42, .43), zenith=(.105, .145, .158), sun_color=(.85, .95, 1), tint=(.95, 1.01, 1.02), contrast=1.16,
                         saturation=.72, exposure=1.0)
+SIGHT.update(nt_pair=330, nt_file=700, nt_wall=1500, nt_rise=420, nt_track=800, nt_gate=520, nt_flier=700, nt_sietch=160, nt_hooks=260, na_town=1100, na_guard=420,
+             na_stairs=170, na_moons=620, na_well=110, na_fires=90, gp_balcony=1100, gp_ranks=420, gp_plain=1500, gp_flier=420, gp_door=130)
 # what single shots need on top of their look; "boost" multiplies the exposure
 SHOTS = {
     "boot": dict(plume=(112, 70, 13, .80)), "rider": dict(plume=(58, 40, 7, .6), boost=1.5),
     "throne": dict(horizon=(1.5, .74, .33), zenith=(.80, .38, .17), rays_from=(.5, .36, .85), boost=1.5),
     "card_hall": dict(rays_from=(.5, .55, .5)), "card_liner": dict(boost=1.1), "figure": dict(rays_from=(.36, .30, .25)),
+    "nt_pair": dict(boost=1.5), "nt_file": dict(boost=1.5), "nt_wall": dict(boost=1.35), "nt_track": dict(boost=1.7), "nt_flier": dict(boost=1.9), "nt_hooks": dict(boost=1.5),
+    "nt_rise": dict(boost=1.6, plume=(150, 60, 11, .7)), "nt_gate": dict(boost=1.6), "nt_sietch": dict(boost=2.3), "gp_ranks": dict(boost=.62), "gp_door": dict(rays_from=(.5, .45, .5), boost=1.7),
+    "na_well": dict(rays_from=(.5, .0, .7), boost=.8), "na_stairs": dict(boost=1.9), "na_town": dict(boost=1.15), "na_guard": dict(boost=1.1),
     "cal_ships": dict(plume=(300, 160, 34, .55)), "cal_shore": dict(boost=1.05), "cal_hall": dict(boost=1.5, horizon=(.75, .92, .95), zenith=(.45, .58, .62), rays_from=(.5, .5, .7)),
     "cal_duel": dict(boost=1.35, horizon=(.75, .92, .95), zenith=(.45, .58, .62), rays_from=(.5, .3, .22)), "cal_globe": dict(haze=(.05, .045, .04), boost=1.2),
 }
 
 DESERT = {"boot": "boot", "off": "figure", "save": "walkers", "background": "field", "recent": "card_steps", "favorite": "card_dune", "game": "mouth",
           "retroarch": "card_thopter", "app": "card_hall", "setting": "card_thumper"}
+CITY = {"boot": "arrakeen", "off": "throne", "save": "na_guard", "background": "na_town", "recent": "na_stairs", "favorite": "na_moons", "game": "card_knife",
+        "retroarch": "card_liner", "app": "na_well", "setting": "na_fires"}
 PICTURES = {
-    "arrakis": DESERT, "night": dict(DESERT, boot="rider"),
-    "giedi-prime": dict(DESERT, boot="giedi", recent="gp_corridor", favorite="gp_sun", game="gp_arena", app="giedi", setting="gp_fins"),
-    "new-arrakeen": dict(DESERT, boot="arrakeen", off="throne", game="card_knife", retroarch="card_liner"),
+    "arrakis": DESERT,
+    "night": {"boot": "rider", "off": "nt_pair", "save": "nt_file", "background": "nt_wall", "recent": "nt_track", "favorite": "nt_gate", "game": "nt_rise",
+              "retroarch": "nt_flier", "app": "nt_sietch", "setting": "nt_hooks"},
+    "giedi-prime": {"boot": "giedi", "off": "gp_balcony", "save": "gp_ranks", "background": "gp_plain", "recent": "gp_corridor", "favorite": "gp_sun", "game": "gp_arena",
+                    "retroarch": "gp_flier", "app": "gp_door", "setting": "gp_fins"},
+    "new-arrakeen": CITY,
     "caladan": {"boot": "cal_ships", "off": "cal_shore", "save": "cal_walk", "background": "cal_cliffs", "recent": "cal_path", "favorite": "cal_sea", "game": "cal_duel",
                 "retroarch": "cal_thopter", "app": "cal_hall", "setting": "cal_globe"},
 }
@@ -99,9 +112,10 @@ def moon(out, d, alpha, at, size, light=(-.75, .45), bright=.85, seed=3, color=(
         e = np.hypot(x - cx, y - cy) / r
         face += -.55 * np.exp(-e ** 4) + .5 * np.exp(-((e - 1.05) / .16) ** 2)
     glow = np.exp(-np.clip(q - 1, 0, None) * 1.9) * .10 * (1 - alpha) * (q > 1)
+    soft = np.stack([g.blur(out[..., c], 3) for c in range(3)], -1)
+    veil = np.minimum(out, soft * 1.12) * .92 + (.045 * bright) * np.array(color)      # the air in front of the dark side is as bright as the sky
     out = out + glow[..., None] * np.array(color) * bright
     body = bright * shade * (.78 + .20 * face)
-    veil = out * .35
     return out * (1 - cover[..., None]) + cover[..., None] * (np.clip(body, 0, None)[..., None] * np.array(color) + veil)
 
 
@@ -149,6 +163,19 @@ def sky_of(look, shot):
                 out = black_sun(out, d, alpha, toward(13, 10.5), 3.6, .9)
         if shot == "rider" and look == "night":  # the first moon rises exactly there
             out = moon(out, d, alpha, toward(80.5, 14.2), 7.2, light=(.35, .35), bright=.95, seed=8, color=(1, .95, .86))
+        if shot == "nt_pair":  # the first moon stands behind them, the second follows
+            out = moon(out, d, alpha, toward(-7.5, 9.5), 6.6, light=(.55, .30), bright=.95, seed=8, color=(1, .95, .86))
+            out = moon(out, d, alpha, toward(12.5, 17.5), 1.5, light=(.5, .3), bright=.85, seed=12, color=(1, .93, .82))
+        if shot == "nt_gate":
+            out = moon(out, d, alpha, toward(-1.5, 27), 5.4, bright=.95, seed=8, color=(1, .93, .82))
+            out = moon(out, d, alpha, toward(5.5, 38), 2.2, bright=.85, seed=12, color=(1, .93, .82))
+        if shot == "na_moons":
+            out = moon(out, d, alpha, toward(4.5, 23.5), 5.4, bright=.62, seed=8, color=(1, .86, .66))
+            out = moon(out, d, alpha, toward(-8.5, 34), 2.3, bright=.55, seed=12, color=(1, .86, .66))
+        if shot == "nt_rise":
+            out = moon(out, d, alpha, toward(8, 29), 3.6, bright=.9, seed=8, color=(1, .95, .86))
+        if shot == "gp_balcony":
+            out = black_sun(out, d, alpha, toward(93, 12.5), 4.4, .9)
         if shot == "gp_sun":
             out = black_sun(out, d, alpha, toward(90, 21), 6.2)
         return out
@@ -169,7 +196,7 @@ def printed(look, shot, **more):
             s["wash"] = (.96, (.15, .27, .46))
         s["exposure"] = s["exposure"] * 1.25
         sun = None
-    if shot.startswith("gp_") or shot.startswith("cal_") or shot in ("giedi", "card_hall", "throne", "card_liner"):
+    if shot.startswith("gp_") or shot.startswith("cal_") or shot.startswith(("nt_", "na_")) or shot in ("giedi", "card_hall", "throne", "card_liner"):
         sun = None
     if shot == "card_hall" and look != "arrakis":
         s["exposure"] = s["exposure"] * 1.25
@@ -180,7 +207,7 @@ def printed(look, shot, **more):
         s["contrast"] = s["contrast"] + .1
         if look == "caladan":  # wet slate instead of warm sand
             s.update(wash=(.72, (.30, .37, .36)), saturation=.8)
-    gust = .22 if shot in ("boot", "walkers", "field", "figure", "arrakeen", "rider", "cal_walk", "cal_shore", "cal_cliffs") else 0
+    gust = .22 if shot in ("boot", "walkers", "field", "figure", "arrakeen", "rider", "cal_walk", "cal_shore", "cal_cliffs", "nt_wall", "nt_file", "nt_pair", "na_town", "na_guard") else 0
     return g.grade(shot, s.pop("haze"), sun, 430 if relic else SIGHT[shot], ceiling=60, sun_size=size, gusts=gust, extra=sky_of(look, shot), **s)
 
 
@@ -202,6 +229,8 @@ def relic(look, name):
     top = np.clip(y1 + side * .10 - side, 0, h - side)
     im = Image.fromarray((a * 255 + .5).astype("uint8"))
     for folder, size, box in (("posters", (294, 390), None), ("relics", (200, 200), (left, top, left + side, top + side))):
+        if folder == "posters" and name in EXTRA:  # only Expert's small tiles show these
+            continue
         os.makedirs(os.path.join(OUT, look, folder), exist_ok=True)
         im.resize(size, Image.LANCZOS, box).save(os.path.join(OUT, look, folder, name + ".webp"), quality=88, method=6)
     return name

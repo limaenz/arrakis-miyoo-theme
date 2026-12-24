@@ -8,13 +8,13 @@ import os
 import numpy as np
 from PIL import Image
 
-from . import devices, glyphs
+from . import devices, glyphs, machines
 from .canvas import blank, draw_glyph, mix, paste, rgb, rgba, rounded, to_image
 from .plates import LUMA, background, crop, dim, picture, plate, wordmark
 
 # home card: (plate, how close, where)
 CARDS = {"recent": (1.0, .5, .5), "favorite": (1.0, .5, .5), "game": (1.12, .5, .5), "retroarch": (1.25, .5, .36), "app": (1.0, .5, .5), "setting": (1.0, .5, .5)}
-SIGNS = {"recent": glyphs.hourglass, "favorite": glyphs.star, "game": glyphs.maw_small, "retroarch": glyphs.thopter, "app": glyphs.spice, "setting": glyphs.gear}
+SIGNS = {"recent": glyphs.hourglass, "favorite": glyphs.star, "game": glyphs.maw_small, "retroarch": glyphs.thopter, "app": glyphs.melange, "setting": glyphs.gear}
 
 
 class Skin:
@@ -109,8 +109,10 @@ class Skin:
                 # the menu writes the name near the bottom edge
                 down = np.clip((np.arange(h) + top - 148) / 70, 0, 1)[:, None, None] ** 1.2
                 art = art * (1 - .88 * down) + rgb(c["ink"]) * .88 * down
+                y0, x0 = np.mgrid[0:h, 0:132]
+                spot = .55 * np.exp(-(((x0 - 65.5) / 17) ** 2 + ((y0 + top - 188) / 17) ** 2) ** 1.5)[..., None]  # so that the sign reads on any picture
+                art = art * (1 - spot) + rgb(c["ink"]) * spot
                 if on:  # light from below the name, as from a door
-                    y0, x0 = np.mgrid[0:h, 0:132]
                     lit = np.exp(-(((x0 - 65.5) / 58) ** 2) - (((h - y0) / 30) ** 2))[..., None] * .30
                     art = art * (1 - lit) + rgb(c["accent"]) * lit * .8
                 im = blank(156, 328)
@@ -220,7 +222,7 @@ class Skin:
         self.save(rounded(32, 32, (1, 1, 31, 31), 15, None, c["border"], 1.4), "header-badge")
         for name, glyph in {
             "settings": glyphs.gear, "display": glyphs.screen, "wifi": glyphs.wifi, "about": glyphs.info, "language": glyphs.planet,
-            "apps": glyphs.spice, "favorites": glyphs.star, "recents": glyphs.hourglass, "games": glyphs.maw_small, "expert": glyphs.thopter,
+            "apps": glyphs.melange, "favorites": glyphs.star, "recents": glyphs.hourglass, "games": glyphs.maw_small, "expert": glyphs.thopter,
             "search": glyphs.search,
         }.items():
             self.save(paste(blank(20, 20), draw_glyph(glyph, 16, c["text"]), 10, 10), "header/" + name)
@@ -232,6 +234,32 @@ class Skin:
             self.save(rounded(w, 52, (1, 1, w - 1, 51), 2, c["selection"], c["accent"], 2.2), f"bg-btn-{name}-f")
         field = rounded(592, 52, (0, 0, 592, 52), 2, mix(c["muted"], c["text"], .35), c["accent"], 2)
         self.save(field, "input")
+        t, m = c["text"], c["muted"]
+
+        def word(text, height, tint, w, h, x=None, spacing=.10):
+            art = wordmark(text, height, tint, self.font, spacing)
+            return paste(blank(w, h), art, w / 2 if x is None else x, h / 2)
+        self.save(word("OK", 14, c["accent"], 54, 26, 35, .16), "icon-OK")       # the menu keeps 14 px free on the right of these two
+        space = blank(36, 8)
+        for box in ((14, 1, 15, 7), (14, 6, 36, 7), (35, 1, 36, 7)):
+            space.paste(rgba(t), box)
+        self.save(space, "icon-space")
+        self.save(word("ABC", 11, t, 36, 36), "icon-abc")
+        self.save(word("#+=", 11, t, 32, 32), "icon-character")
+        self.save(draw_glyph(glyphs.shift, 22, t).crop((0, 1, 22, 21)), "icon-shift")
+        self.save(draw_glyph(glyphs.shifted, 22, c["accent"]).crop((0, 1, 22, 21)), "icon-shift-active")
+        self.save(paste(blank(32, 32), draw_glyph(glyphs.backspace, 27, t), 16, 16), "icon-delete")
+        for name in ("L2", "R2"):
+            self.save(word(name, 8, m, 24, 24), "icon-" + name)
+        ring = rounded(24, 24, (4, 4, 20, 20), 8, None, m, 1.2)
+        self.save(paste(ring, draw_glyph(glyphs.letter("Y"), 9, m), 12, 12), "icon-y")
+        # the four digits over a game's cover, and the dot of a running search
+        digits = blank(90, 14)
+        for k in range(10):
+            paste(digits, wordmark(str(k), 10, c["accent"], self.font, 0), 9 * k + 4.5, 7)
+        self.save(digits, "list-num")
+        self.save(rounded(44, 24, (0, 0, 44, 24), 0, c["bar"], c["border"], 1), "num-bg")
+        self.save(rounded(8, 8, (1, 1, 7, 7), 3, c["accent"]), "progress-dot")
 
     # -------------------------------------------------------------- events
     def events(self):
@@ -242,8 +270,10 @@ class Skin:
         boot = picture(boot * (1 - top) + rgb(c["ink"]) * top)
         save(paste(boot, wordmark(self.e["wordmark"], 24 if len(self.e["wordmark"]) < 9 else 18, "#FFFFFF", self.font, 1.15), 320, 52), "extra/bootScreen", True)
         save(picture(self.plate("off")), "extra/Screen_Off", True)
-        saving = picture(self.plate("save"))
-        save(paste(saving, draw_glyph(glyphs.hourglass, 44, "#FFFFFF"), 578, 60), "extra/Screen_Off_Save", True)
+        saving = self.plate("save")
+        behind = np.median(saving[38:82, 556:600] @ LUMA)
+        sign = draw_glyph(glyphs.hourglass, 44, c["ink"] if behind > 120 else "#FFFFFF")  # dark on a bright sky, white on a dark one
+        save(paste(picture(saving), sign, 578, 60), "extra/Screen_Off_Save", True)
         # low battery is low water: a drop with a fifth left in it
         low = picture(dim(self.plate("save"), .30, .5))
         outline = np.asarray(draw_glyph(glyphs.drop, 132, "#FFFFFF").getchannel("A")).astype(int)
@@ -276,6 +306,10 @@ class Skin:
             self.save(devices.small(name, self.e), folder, True, "consoles/small-src")
         self.save(devices.poster("allgames", self.e, self.font), "_default", True, "consoles")
         self.save(devices.small("allgames", self.e), "_default", True, "consoles/small-src")
+        for name, (relic, _, _, folders) in machines.EXPERT.items():
+            self.save(devices.expert_tile(name, self.e, self.font), name, folder="icons/rapp")
+            for folder in folders:
+                self.save(devices.header_icon(relic, self.c), folder, folder="skin/header/consoles/expert")
         for name in devices.APPS:
             self.save(devices.app_icon(name, self.c), name, True, "icons/app")
 

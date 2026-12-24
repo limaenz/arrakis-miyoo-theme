@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.1.0
+
+- **20 new scenes.** Arrakis Night, Giedi Prime and New Arrakeen no longer borrow pictures from Arrakis: two figures under the moons, a file of Fremen below the cliffs,
+  the furrow of a worm, maker hooks, the mouth of a sietch, a balcony facing the black sun, ranks on a white square, fires on a wet floor, and more.
+- **32 languages.** Greek, Vietnamese, Ukrainian, Belarusian, Japanese, Korean and Chinese menus had missing letters. The fonts now have them all.
+- **Larger text** in titles, lists, hints and the battery, and muted text reads on the brightest part of every background.
+- **Expert mode:** 76 tiles, one for each emulator, with 26 new relics, and matching pictures in the list headers.
+- **Keyboard,** game counter and progress dot redrawn; they were still the system's own.
+- Every app has its own sign. The one for Apps on the home screen is clear at its size.
+- **Music** balanced for the Miyoo's small speaker: less bass that it cannot play, and nearly the same strength in all five themes.
+- `use_my_music.py` no longer writes silence when `--start` lies past the end or the track is short, works while the device is muted, and keeps stereo.
+- The validator finds damaged icons, posters and previews, small or pale text, and names the languages that a font cannot write.
+- `SHA256SUMS` uses the names that GitHub gives the files, so `sha256sum -c SHA256SUMS` works.
+
 ## 3.0.0
 
 - **Consoles are relics.** Every console is now its own 3D model: a colossal machine half buried in the sand, with a person beside it. 45 shapes instead of 16.

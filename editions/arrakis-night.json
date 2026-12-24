@@ -8,7 +8,7 @@
   "click": "drop",
   "colors": {
     "ink": "#03060C", "background": "#080E1A", "bar": "#04070D", "panel": "#0E1625", "border": "#42597E",
-    "text": "#EAF0F8", "muted": "#9DB0CB",
+    "text": "#EAF0F8", "muted": "#A9BBD4",
     "selection": "#234470", "selection_end": "#0B1526", "selection_text": "#FFFFFF",
     "accent": "#7CC0F5", "accent_text": "#04101C", "danger": "#FF7D6B", "stone": "#7C8FB0"
   }

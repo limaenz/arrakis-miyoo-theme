@@ -81,7 +81,7 @@ def build(path, out, author, zipped):
                      threads.submit(motion.build, edition, root), threads.submit(audio.build, edition, root)]
             for part in parts:
                 part.result()
-        for name in (DISPLAY, TEXT, "OFL-Jost.txt"):
+        for name in (DISPLAY, TEXT, "OFL-Fonts.txt"):
             shutil.copyfile(os.path.join(FONTS, name), os.path.join(root, name))
         shutil.copyfile(os.path.join(HERE, "LICENSE-ASSETS.md"), os.path.join(root, "LICENSE.md"))
         shot = os.path.join(HERE, "docs", "images", os.path.splitext(os.path.basename(path))[0], "preview.png")

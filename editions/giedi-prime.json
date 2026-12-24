@@ -8,7 +8,7 @@
   "click": "anvil",
   "colors": {
     "ink": "#000000", "background": "#0C0C0C", "bar": "#000000", "panel": "#141414", "border": "#6A6A6A",
-    "text": "#F4F4F4", "muted": "#A8A8A8",
+    "text": "#F4F4F4", "muted": "#B4B4B4",
     "selection": "#4C4C4C", "selection_end": "#141414", "selection_text": "#FFFFFF",
     "accent": "#FFFFFF", "accent_text": "#000000", "danger": "#FF6B62", "stone": "#A2A2A2"
   }

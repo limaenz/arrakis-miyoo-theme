@@ -10,7 +10,7 @@ from PIL import Image
 
 from . import glyphs, machines
 from .canvas import blank, draw_glyph, mix, paste, rgb, rounded
-from .machines import CONSOLES
+from .machines import CONSOLES, EXPERT
 from .plates import crop, dim, picture, plate, wordmark
 from .relief import K, carve, soft
 
@@ -28,15 +28,15 @@ def slab(height):
 
 APPS = {
     "activity": glyphs.chart, "advancemenu": glyphs.cabinet, "audiotune": glyphs.sliders, "backup": glyphs.archive,
-    "battery_monitor": glyphs.battery, "buttonlab": glyphs.pad, "clock": glyphs.clock, "commander": glyphs.folder, "dice": glyphs.die,
-    "displaycal": glyphs.sun, "display": glyphs.screen, "ereader": glyphs.book, "expert": glyphs.thopter, "ffplay": glyphs.play,
-    "filebrowser": glyphs.folder, "gallery": glyphs.picture, "gameswitcher": glyphs.swap, "guest_off": glyphs.hood,
-    "guest_on": glyphs.hood, "kidsmode": glyphs.mouse, "manual": glyphs.info, "minicinema": glyphs.play, "mixtape": glyphs.note,
-    "music": glyphs.note, "otaupdate": glyphs.download, "pacman": glyphs.archive, "pdf": glyphs.book, "redamp": glyphs.headphones,
-    "redonion_ota": glyphs.download, "retroarch": glyphs.maw_small, "sdcarddoctor": glyphs.card, "search": glyphs.search,
-    "terminal": glyphs.terminal, "themes": glyphs.dune, "tweaks_advanced": glyphs.gear, "tweaks_icons": glyphs.spice,
-    "tweaks_menu_button": glyphs.pad, "tweaks_network": glyphs.wifi, "tweaks": glyphs.wrench, "tweaks_system": glyphs.gear,
-    "tweaks_tools": glyphs.wrench, "tweaks_user_interface": glyphs.screen,
+    "battery_monitor": glyphs.battery, "buttonlab": glyphs.pad, "clock": glyphs.clock, "commander": glyphs.panes, "dice": glyphs.die,
+    "displaycal": glyphs.dial, "display": glyphs.screen, "ereader": glyphs.book, "expert": glyphs.thopter, "ffplay": glyphs.play,
+    "filebrowser": glyphs.folder, "gallery": glyphs.picture, "gameswitcher": glyphs.swap, "guest_off": glyphs.hood_off,
+    "guest_on": glyphs.hood, "kidsmode": glyphs.mouse, "manual": glyphs.info, "minicinema": glyphs.film, "mixtape": glyphs.tape,
+    "music": glyphs.note, "otaupdate": glyphs.download, "pacman": glyphs.crate, "pdf": glyphs.page, "redamp": glyphs.headphones,
+    "redonion_ota": glyphs.renew, "retroarch": glyphs.maw_small, "sdcarddoctor": glyphs.card, "search": glyphs.search,
+    "terminal": glyphs.terminal, "themes": glyphs.dune, "tweaks_advanced": glyphs.gear, "tweaks_icons": glyphs.melange,
+    "tweaks_menu_button": glyphs.press, "tweaks_network": glyphs.wifi, "tweaks": glyphs.wrench, "tweaks_system": glyphs.chip,
+    "tweaks_tools": glyphs.blades, "tweaks_user_interface": glyphs.layout,
 }
 
 
@@ -70,6 +70,34 @@ def poster(name, edition, font_path):
 def small(name, edition):
     """96x96: the master of the little pictures in the console list."""
     return picture(dim(crop(plate(edition["plates"], "relics/" + name), 96, 96, 1.04), 1.08, 1.05))
+
+
+TILE = (192, 72)  # Expert's icons; the menu writes the emulator's full name below
+
+
+def expert_tile(name, edition, font_path):
+    """One emulator: the relic of its machine on the left, its name beside it, and what sets it apart below the line."""
+    c = edition["colors"]
+    relic, title, detail, _ = EXPERT[name]
+    w, h = TILE
+    im = blank(w, h)
+    art = crop(plate(edition["plates"], "relics/" + relic), 68, 68, 1.06)
+    x = np.linspace(0, 1, 68)[None, :, None]
+    im.paste(picture(art * 1.04 * (1 - .25 * x ** 3)), (2, 2))
+    im.alpha_composite(rounded(w, h, (2, 2, 70, 70), 0, None, mix(c["ink"], c["text"], .34), 1))
+
+    def words(text, height, tint, spacing, room):
+        line = wordmark(text, height, tint, font_path, spacing)
+        while line.width > room and height > 7:  # a long name gives up space first, then height
+            height, spacing = (height, spacing - .08) if spacing > .2 else (height - 1, spacing)
+            line = wordmark(text, height, tint, font_path, spacing)
+        return line
+    head = words(title.upper(), 13, c["text"], .30, w - 82)
+    im.alpha_composite(head, (80, 35 - head.height))
+    im.alpha_composite(blank(20, 1, c["accent"]), (81, 41))
+    foot = words(detail.upper(), 9, c["muted"], .28, w - 82)
+    im.alpha_composite(foot, (80, 48))
+    return im
 
 
 @functools.lru_cache(maxsize=None)
