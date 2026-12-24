@@ -1,6 +1,6 @@
 Three themes for the Miyoo Mini Plus: **Arrakis**, **Arrakis Night** and **Giedi Prime**.
 
-1. Download a zip below. Do not unzip or rename it.
+1. Download a zip below. Do not unzip it.
 2. Copy it to the `Themes` folder on the SD card.
 3. Open **Apps → Themes** and apply it.
 

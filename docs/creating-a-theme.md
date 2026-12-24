@@ -315,7 +315,7 @@ A picture forgotten in `Saves/CurrentProfile/theme/skin/` wins over **every** th
 
 ## Install and publish
 
-**Install:** copy the zip to `Themes/`, then apply it in **Apps → Themes**. The zip and the folder inside must have the same name. The system deletes the zip from the card after unpacking it.
+**Install:** copy the zip to `Themes/`, then apply it in **Apps → Themes**. The system reads the theme's name from the folder inside, so the zip may have another name, and one zip may hold several themes. It deletes the zip from the card after unpacking it.
 
 **Publish:** the official repository asks for `[NAME] by [AUTHOR].zip`, a 480x360 `preview.png`, separate `name` and `author`, and 48000 Hz music.
 See its [contribution guide](https://github.com/OnionUI/Themes/blob/main/CONTRIBUTING.md). It had no commits between March 2025 and December 2026, so a release in your own repository is faster.
@@ -331,7 +331,7 @@ See its [contribution guide](https://github.com/OnionUI/Themes/blob/main/CONTRIB
 | Missing letters | A font without accents |
 | Selected row unreadable | Light bar without `list.selectedcolor`, or a RedOnion theme on stock Onion |
 | No picture in the header | Not exactly 20x20 or 32x32 |
-| Theme not in the list | `config.json` outside the inner folder, or zip and folder names differ |
+| Theme not in the list | `config.json` at the top of the zip instead of inside a folder |
 | Console names over the icons | The drawing reaches the bottom of the 120x130 icon |
 
 ## Other projects worth knowing
@@ -353,6 +353,7 @@ the effect on speed and battery. If you test any of these, please [open an issue
 ## Sources
 
 - Installing a theme: [installTheme.h](https://github.com/Amiga500/Onion/blob/RedOnion-v4.6.1-20261223-1d70a6f8/src/themeSwitcher/installTheme.h)
+- Unpacking a zip: [themes_extract_previews.sh](https://github.com/Amiga500/Onion/blob/RedOnion-v4.6.1-20261223-1d70a6f8/src/themeSwitcher/script/themes_extract_previews.sh)
 - Finding pictures: [image_path.h](https://github.com/Amiga500/Onion/blob/RedOnion-v4.6.1-20261223-1d70a6f8/src/common/theme/image_path.h)
 - Applying icons: [apply_icons.h](https://github.com/Amiga500/Onion/blob/RedOnion-v4.6.1-20261223-1d70a6f8/src/common/utils/apply_icons.h)
 - Charging animation: [chargingState.c](https://github.com/Amiga500/Onion/blob/RedOnion-v4.6.1-20261223-1d70a6f8/src/chargingState/chargingState.c#L38)

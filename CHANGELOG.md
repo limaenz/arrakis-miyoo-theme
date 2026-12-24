@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Guide and validator: the zip does not need the name of the folder inside it. The published themes are unchanged.
+
 ## 1.0.0
 
 First release: Arrakis, Arrakis Night and Giedi Prime, the generator, the validator, the PC preview and the theme-making guide.

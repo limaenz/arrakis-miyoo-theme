@@ -339,8 +339,8 @@ def check_zip(path, out):
     folders = sorted(d for d in os.listdir(out) if os.path.isfile(os.path.join(out, d, "config.json")))
     if not folders:
         report.error("no folder with a config.json in the zip")
-    elif len(folders) == 1 and folders[0] != name:
-        report.warn(f"the folder {folders[0]!r} and the zip {name!r} should have the same name")
+    elif len(folders) == 1 and folders[0].replace(" ", ".") != name.replace(" ", "."):  # GitHub turns spaces into dots
+        report.warn(f"the zip is not named after its folder {folders[0]!r}; it installs, but the official repository asks for it")
     return report, folders
 
 
