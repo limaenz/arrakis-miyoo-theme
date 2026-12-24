@@ -1,0 +1,2 @@
+{ "games": "carousel",
+  "carousel": { "animation": "slide", "easing": "smooth", "duration_ms": 220, "opacity_unselected": 0.4 } }

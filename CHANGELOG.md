@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.0.0
+
+- **Consoles are relics.** Every console is now its own 3D model: a colossal machine half buried in the sand, with a person beside it. 45 shapes instead of 16.
+- **Carousel and console list artwork**, which RedOnion reads from a theme's `consoles` folder: 58 posters in each theme.
+- New theme: **Caladan**, mist and a grey sea, with its own scenes, music and animation.
+- A charging animation for each theme: sand running into the worm, two moons, an eclipse, a spice vortex, a drop in dark water.
+- New scenes: a rider on a worm under the moon, the emperor before a door of light, a crysknife, a heighliner. The worm on the boot screen has a body.
+- All music written again, now in stereo: choir, reed, plucked strings, drums with the overtones of real skins, and a hall around them.
+- Letters are as thin as they were drawn. The menu no longer thickens or slants them.
+- Cards, selection, tiles, header, footer and app icons redrawn.
+- Edition files: `charging` also takes `moons`, `spice` and `rings`; `music` also takes `tides`.
+
 ## 2.0.0
 
 A new look, closer to the films. The flat drawings are gone.

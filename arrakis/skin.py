@@ -9,11 +9,12 @@ import numpy as np
 from PIL import Image
 
 from . import devices, glyphs
-from .canvas import blank, draw_glyph, gradient, mix, paste, rgb, rgba, rounded
+from .canvas import blank, draw_glyph, mix, paste, rgb, rgba, rounded, to_image
 from .plates import LUMA, background, crop, dim, picture, plate, wordmark
 
 # home card: (plate, how close, where)
 CARDS = {"recent": (1.0, .5, .5), "favorite": (1.0, .5, .5), "game": (1.12, .5, .5), "retroarch": (1.25, .5, .36), "app": (1.0, .5, .5), "setting": (1.0, .5, .5)}
+SIGNS = {"recent": glyphs.hourglass, "favorite": glyphs.star, "game": glyphs.maw_small, "retroarch": glyphs.thopter, "app": glyphs.spice, "setting": glyphs.gear}
 
 
 class Skin:
@@ -38,8 +39,19 @@ class Skin:
         """The selected row: a band of light that fades to the right, with a bright edge."""
         x0, y0, x1, y1 = box
         im = blank(w, h)
-        band = gradient(x1 - x0, y1 - y0, self.c["selection"], self.c["selection_end"], horizontal=True)
-        im.paste(band, (x0, y0))
+        w0, h0 = x1 - x0, y1 - y0
+        t = np.linspace(0, 1, w0)[None, :, None] ** .8
+        light = rgb(self.c["selection"]) * (1 - t) + rgb(self.c["selection_end"]) * t
+        light = np.repeat(light, h0, 0)
+        light = light * (1 + .10 * np.cos(np.linspace(-1, 1, h0) * 1.5)[:, None, None] - .06)     # a little rounder than flat
+        near = np.exp(-np.arange(w0) / 26)[None, :, None] * .20                                      # the edge shines on the row
+        light = light * (1 - near) + rgb(self.c["accent"]) * near
+        im.paste(to_image(light).convert("RGBA"), (x0, y0))
+        hair = np.zeros((1, w0, 4), "uint8")
+        hair[..., :3] = rgb(mix(self.c["accent"], self.c["text"], .3))
+        hair[0, :, 3] = 105 * np.clip(1 - np.arange(w0) / (w0 * .72), 0, 1) ** 1.3
+        for y in (y0, y1 - 1):
+            im.alpha_composite(Image.fromarray(hair, "RGBA"), (x0, y))
         im.paste(rgba(self.c["accent"]), (x0, y0, x0 + 3, y1))
         return im
 
@@ -65,8 +77,14 @@ class Skin:
     def page(self):
         c, save = self.c, self.save
         save(picture(background(self.e)).rotate(180), "background", True)  # the format stores it upside down
-        for name in ("bg-title", "tips-bar-bg"):
-            save(blank(640, 60, c["bar"]), name, True)
+        # the black bars of a wide picture; along each edge runs a horizon, brightest where the title stands
+        x = np.arange(640)
+        glow = (.16 + .62 * np.exp(-((x - 40) / 210) ** 2))[:, None]
+        line = rgb(c["bar"]) * (1 - glow) + rgb(mix(c["border"], c["accent"], .35)) * glow
+        for name, row in (("bg-title", 59), ("tips-bar-bg", 0)):
+            bar = np.broadcast_to(rgb(c["bar"]), (60, 640, 3)).copy()
+            bar[row] = line if row else line[::-1] * .8 + rgb(c["bar"]) * .2
+            save(to_image(bar), name, True)
         im = blank(148, 42)
         lines = self.e["wordmark"].split()
         size, y = (12, 14) if len(lines) == 1 else (9, 8)
@@ -76,28 +94,43 @@ class Skin:
         save(im, "miyoo-topbar")
 
     def home(self):
-        """Six stills from the edition's film. The focused one is lit; the others wait in the dark."""
+        """Six stills from the edition's film. The focused one is lit; the others wait at dusk."""
         c = self.c
         for name, (zoom, x, y) in CARDS.items():
             still = self.plate(name)
             still = still * np.clip(205 / np.percentile(still @ LUMA, 97), 1, 1.7)  # night shots still have to read at 132 pixels
             for state in "nf":
                 on = state == "f"
-                top, bottom = (20, 264) if on else (34, 252)
+                top, bottom = (16, 268) if on else (32, 254)
                 h = bottom - top
-                art = crop(still, 132, 244, zoom, x, y)[(244 - h) // 2:][:h]
-                art = art * 1.04 if on else dim(art, .46, .5)
+                # the camera steps back when the card is not chosen: the change of size is the movement
+                art = crop(still, 132, 252, zoom * (1.10 if on else 1.0), x, y)[(252 - h) // 2:][:h]
+                art = art * 1.05 if on else dim(art, .60, .80)
                 # the menu writes the name near the bottom edge
-                down = np.clip((np.arange(h) + top - 168) / 62, 0, 1)[:, None, None]
-                art = art * (1 - .84 * down) + rgb(c["ink"]) * .84 * down
+                down = np.clip((np.arange(h) + top - 148) / 70, 0, 1)[:, None, None] ** 1.2
+                art = art * (1 - .88 * down) + rgb(c["ink"]) * .88 * down
+                if on:  # light from below the name, as from a door
+                    y0, x0 = np.mgrid[0:h, 0:132]
+                    lit = np.exp(-(((x0 - 65.5) / 58) ** 2) - (((h - y0) / 30) ** 2))[..., None] * .30
+                    art = art * (1 - lit) + rgb(c["accent"]) * lit * .8
                 im = blank(156, 328)
+                if on:  # and a little of it falls outside the frame
+                    y0, x0 = np.mgrid[0:328, 0:156]
+                    out = np.hypot(np.clip(np.abs(x0 - 77.5) - 60, 0, None) / 9, np.clip(np.abs(y0 - bottom + 4), 0, None) / 13)
+                    halo = np.zeros((328, 156, 4), "uint8")
+                    halo[..., :3], halo[..., 3] = rgb(c["accent"]), np.clip(78 * np.exp(-out ** 2), 0, 255)
+                    im = Image.fromarray(halo, "RGBA")
                 im.paste(picture(art), (12, top))
+                sign = draw_glyph(SIGNS[name], 20 if on else 18, c["text"] if on else c["muted"])
+                paste(im, sign, 78, 188)
                 if on:
-                    im.alpha_composite(rounded(156, 328, (12, top, 144, bottom), 0, None, mix(c["ink"], c["text"], .62), 1))
+                    im.alpha_composite(rounded(156, 328, (12, top, 144, bottom), 0, None, mix(c["ink"], c["text"], .55), 1))
                     im.paste(rgba(c["accent"]), (12, bottom - 3, 144, bottom))
+                else:
+                    im.alpha_composite(rounded(156, 328, (12, top, 144, bottom), 0, None, mix(c["ink"], c["muted"], .28), 1))
                 self.save(im, f"ic-{name}-{state}")
-        self.save(rounded(24, 14, (2, 6, 22, 8), 0, c["accent"]), "dot-a")
-        self.save(rounded(24, 14, (6, 6, 18, 8), 0, c["border"]), "dot-n")
+        self.save(rounded(24, 14, (1, 6, 23, 8), 0, c["accent"]), "dot-a")
+        self.save(rounded(24, 14, (7, 6, 17, 8), 0, c["border"]), "dot-n")
 
     def lists(self):
         c, save = self.c, self.save
@@ -112,7 +145,9 @@ class Skin:
         save(draw_glyph(glyphs.star, 24, c["accent"]).resize((28, 28), Image.LANCZOS), "ic-favorite-mark")
         save(blank(640, 4), "div-line-h")
         save(blank(4, 360), "div-line-v-01")
-        save(self.frame(250, 420, (4, 4, 246, 416), c["panel"]), "preview-bg")
+        pane = np.zeros((420, 250, 4), "uint8")  # behind a cover: the picture sinks into shadow
+        pane[..., :3], pane[..., 3] = rgb(c["ink"]), 235 * np.clip(np.arange(250) / 60, 0, 1) ** .8
+        save(Image.fromarray(pane, "RGBA"), "preview-bg")
         # a game without a cover shows the empty desert
         cover = blank(212, 304)
         cover.paste(picture(dim(crop(self.plate("favorite"), 200, 292), .5, .8)), (6, 6))
@@ -121,9 +156,20 @@ class Skin:
         save(paste(blank(208, 62), draw_glyph(glyphs.dune, 44, c["muted"]), 104, 31), "Empty")
 
     def tile(self, w, h, box):
-        im = rounded(w, h, box, 2, self.c["selection"], mix(self.c["selection"], self.c["text"], .45), 1.2)
-        x0, _, x1, y1 = box
-        im.paste(rgba(self.c["accent"]), (x0, y1 - 3, x1, y1))
+        """A niche lit from below: dark at the top, warm at the foot, with bright corners."""
+        c = self.c
+        x0, y0, x1, y1 = box
+        v = np.linspace(0, 1, y1 - y0)[:, None, None]
+        u = np.linspace(-1, 1, x1 - x0)[None, :, None]
+        glow = np.clip(.10 + .55 * v ** 1.6 + .35 * v ** 6 * (1 - u ** 2), 0, 1)
+        im = blank(w, h)
+        im.paste(to_image(rgb(c["ink"]) * (1 - glow) + rgb(c["selection"]) * glow).convert("RGBA"), (x0, y0))
+        im.alpha_composite(rounded(w, h, box, 0, None, mix(c["selection"], c["text"], .22), 1))
+        for cx, sx in ((x0, 1), (x1 - 1, -1)):
+            for cy, sy in ((y0, 1), (y1 - 1, -1)):
+                im.paste(rgba(c["text"]), (min(cx, cx + 9 * sx), cy, max(cx, cx + 9 * sx) + 1, cy + 1))
+                im.paste(rgba(c["text"]), (cx, min(cy, cy + 9 * sy), cx + 1, max(cy, cy + 9 * sy) + 1))
+        im.paste(rgba(c["accent"]), (x0 + 1, y1 - 3, x1 - 1, y1))
         return im
 
     def grids(self):
@@ -184,7 +230,8 @@ class Skin:
         for name, w in (("01", 52), ("02", 112)):
             self.save(rounded(w, 52, (1, 1, w - 1, 51), 2, c["panel"], mix(c["panel"], c["border"], .6), 1.2), f"bg-btn-{name}-n")
             self.save(rounded(w, 52, (1, 1, w - 1, 51), 2, c["selection"], c["accent"], 2.2), f"bg-btn-{name}-f")
-        self.save(rounded(592, 52, (0, 0, 592, 52), 2, c["text"]), "input")
+        field = rounded(592, 52, (0, 0, 592, 52), 2, mix(c["muted"], c["text"], .35), c["accent"], 2)
+        self.save(field, "input")
 
     # -------------------------------------------------------------- events
     def events(self):
@@ -223,10 +270,14 @@ class Skin:
     # --------------------------------------------------------------- icons
     def icons(self):
         for name, (_, _, folder) in devices.CONSOLES.items():
-            self.save(devices.console_icon(name, self.c, self.font), name, folder="icons")
-            self.save(devices.header_icon(name, self.c, self.font), folder, folder="skin/header/consoles")
+            self.save(devices.console_icon(name, self.e), name, folder="icons")
+            self.save(devices.header_icon(name, self.c), folder, folder="skin/header/consoles")
+            self.save(devices.poster(name, self.e, self.font), folder, True, "consoles")
+            self.save(devices.small(name, self.e), folder, True, "consoles/small-src")
+        self.save(devices.poster("allgames", self.e, self.font), "_default", True, "consoles")
+        self.save(devices.small("allgames", self.e), "_default", True, "consoles/small-src")
         for name in devices.APPS:
-            self.save(devices.app_icon(name, self.c), name, folder="icons/app")
+            self.save(devices.app_icon(name, self.c), name, True, "icons/app")
 
     def build(self):
         for step in (self.page, self.home, self.lists, self.grids, self.status, self.settings, self.keyboard, self.events, self.icons):

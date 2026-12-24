@@ -1,11 +1,12 @@
-"""Develop the renders: one negative, four looks. Writes arrakis/plates/<look>/*.webp, which build.py uses.
+"""Develop the renders: one negative, five looks. Writes arrakis/plates/<look>/*.webp, which build.py uses.
 
-  uv run --no-project --with OpenEXR --with numpy --with pillow python art/develop.py [look ...]
+  uv run --no-project --with OpenEXR --with numpy --with pillow python art/develop.py [look ...] [plate or shot]
 
   arrakis        Part One and Two: pale dust, low sun, deep warm shade
   night          day for night: the same desert by moonlight
   giedi-prime    infrared: black sky, white skin of the stone, a sun that is only an edge
   new-arrakeen   Part Three: amber and near-black, light in shafts
+  caladan        Part One: overcast, sea green and grey
 """
 
 import concurrent.futures
@@ -29,9 +30,10 @@ def toward(azimuth, elevation):
 
 
 # where each shot's sun stands, and how far one can see
-SUN = {"boot": (112, 30), "walkers": (-12, 13), "field": (74, 11), "figure": (14, 10), "card_steps": (66, 11), "card_dune": (98, 15), "card_thopter": (120, 30),
+SUN = {"boot": (118, 27), "rider": (-24, 15), "card_knife": (38, 24), "walkers": (-12, 13), "field": (74, 11), "figure": (14, 10), "card_steps": (66, 11), "card_dune": (98, 15), "card_thopter": (120, 30),
        "card_thumper": (52, 15), "arrakeen": (66, 15)}
-SIGHT = {"boot": 520, "walkers": 520, "field": 420, "figure": 260, "card_steps": 420, "card_dune": 420, "card_thopter": 700, "card_hall": 150, "card_thumper": 260,
+SIGHT = {"boot": 480, "rider": 420, "throne": 210, "card_knife": 90, "card_liner": 2100, "cal_ships": 900, "cal_shore": 800, "cal_cliffs": 1500, "cal_walk": 520,
+         "cal_path": 420, "cal_sea": 620, "cal_duel": 90, "cal_thopter": 800, "cal_hall": 120, "cal_globe": 60, "walkers": 520, "field": 420, "figure": 260, "card_steps": 420, "card_dune": 420, "card_thopter": 700, "card_hall": 150, "card_thumper": 260,
          "giedi": 520, "gp_sun": 1200, "gp_arena": 1500, "gp_corridor": 130, "gp_fins": 2000, "arrakeen": 460, "mouth": 1e7}
 
 LOOKS = {
@@ -44,12 +46,25 @@ LOOKS = {
                          saturation=.88, exposure=.80, wash=(.45, (.52, .33, .20))),
 }
 
+LOOKS["caladan"] = dict(haze=(.215, .275, .285), horizon=(.34, .42, .43), zenith=(.105, .145, .158), sun_color=(.85, .95, 1), tint=(.95, 1.01, 1.02), contrast=1.16,
+                        saturation=.72, exposure=1.0)
+# what single shots need on top of their look; "boost" multiplies the exposure
+SHOTS = {
+    "boot": dict(plume=(112, 70, 13, .80)), "rider": dict(plume=(58, 40, 7, .6), boost=1.5),
+    "throne": dict(horizon=(1.5, .74, .33), zenith=(.80, .38, .17), rays_from=(.5, .36, .85), boost=1.5),
+    "card_hall": dict(rays_from=(.5, .55, .5)), "card_liner": dict(boost=1.1), "figure": dict(rays_from=(.36, .30, .25)),
+    "cal_ships": dict(plume=(300, 160, 34, .55)), "cal_shore": dict(boost=1.05), "cal_hall": dict(boost=1.5, horizon=(.75, .92, .95), zenith=(.45, .58, .62), rays_from=(.5, .5, .7)),
+    "cal_duel": dict(boost=1.35, horizon=(.75, .92, .95), zenith=(.45, .58, .62), rays_from=(.5, .3, .22)), "cal_globe": dict(haze=(.05, .045, .04), boost=1.2),
+}
+
 DESERT = {"boot": "boot", "off": "figure", "save": "walkers", "background": "field", "recent": "card_steps", "favorite": "card_dune", "game": "mouth",
           "retroarch": "card_thopter", "app": "card_hall", "setting": "card_thumper"}
 PICTURES = {
-    "arrakis": DESERT, "night": DESERT,
-    "giedi-prime": dict(DESERT, boot="giedi", save="walkers", background="field", recent="gp_corridor", favorite="gp_sun", game="gp_arena", app="giedi", setting="gp_fins"),
-    "new-arrakeen": dict(DESERT, boot="arrakeen", app="arrakeen"),
+    "arrakis": DESERT, "night": dict(DESERT, boot="rider"),
+    "giedi-prime": dict(DESERT, boot="giedi", recent="gp_corridor", favorite="gp_sun", game="gp_arena", app="giedi", setting="gp_fins"),
+    "new-arrakeen": dict(DESERT, boot="arrakeen", off="throne", game="card_knife", retroarch="card_liner"),
+    "caladan": {"boot": "cal_ships", "off": "cal_shore", "save": "cal_walk", "background": "cal_cliffs", "recent": "cal_path", "favorite": "cal_sea", "game": "cal_duel",
+                "retroarch": "cal_thopter", "app": "cal_hall", "setting": "cal_globe"},
 }
 
 
@@ -125,11 +140,15 @@ def sky_of(look, shot):
             warm = (1, .93, .82) if look == "night" else (1, .90, .74)
             out = moon(out, d, alpha, toward(4.5, 27), 5.6, bright=k, color=warm)
             out = moon(out, d, alpha, toward(-6.5, 37.5), 2.5, bright=k * .9, seed=12, color=warm)
+        if shot == "cal_sea":
+            out = moon(out, d, alpha, toward(90.5, 26.5), 5.2, light=(-.6, .3), bright=.62, seed=17, color=(.92, 1, 1))
         if shot == "figure":
             if look == "night":
                 out = moon(out, d, alpha, toward(13, 12.5), 2.6, light=(-.5, .5), bright=1.0)
             if look == "giedi-prime":
                 out = black_sun(out, d, alpha, toward(13, 10.5), 3.6, .9)
+        if shot == "rider" and look == "night":  # the first moon rises exactly there
+            out = moon(out, d, alpha, toward(80.5, 14.2), 7.2, light=(.35, .35), bright=.95, seed=8, color=(1, .95, .86))
         if shot == "gp_sun":
             out = black_sun(out, d, alpha, toward(90, 21), 6.2)
         return out
@@ -138,8 +157,10 @@ def sky_of(look, shot):
 
 # --------------------------------------------------------------------- printing
 def printed(look, shot, **more):
+    relic = shot.startswith("relic-")
     s = dict(LOOKS[look])
-    s.update({"grain": .010, **more})
+    s.update({"grain": .010, **SHOTS.get(shot, {}), **more})
+    s["exposure"] *= s.pop("boost", 1)
     sun = toward(*SUN[shot]) if shot in SUN and look not in ("night", "giedi-prime") else None
     size = {"figure": 1.5}.get(shot, 0) if sun is not None else 0
     if shot == "mouth":  # already in the dark: no haze, only the look's colour
@@ -148,14 +169,19 @@ def printed(look, shot, **more):
             s["wash"] = (.96, (.15, .27, .46))
         s["exposure"] = s["exposure"] * 1.25
         sun = None
-    if shot.startswith("gp_") or shot in ("giedi", "card_hall"):
+    if shot.startswith("gp_") or shot.startswith("cal_") or shot in ("giedi", "card_hall", "throne", "card_liner"):
         sun = None
     if shot == "card_hall" and look != "arrakis":
         s["exposure"] = s["exposure"] * 1.25
     if shot in ("giedi", "gp_corridor"):
         s["exposure"] = s["exposure"] * 1.5
-    gust = .22 if shot in ("boot", "walkers", "field", "figure", "arrakeen") else 0
-    return g.grade(shot, s.pop("haze"), sun, SIGHT[shot], ceiling=60, sun_size=size, gusts=gust, extra=sky_of(look, shot), **s)
+    if relic:
+        s["exposure"] = s["exposure"] * {"night": 1.7, "new-arrakeen": 1.25, "giedi-prime": .9}.get(look, 1)
+        s["contrast"] = s["contrast"] + .1
+        if look == "caladan":  # wet slate instead of warm sand
+            s.update(wash=(.72, (.30, .37, .36)), saturation=.8)
+    gust = .22 if shot in ("boot", "walkers", "field", "figure", "arrakeen", "rider", "cal_walk", "cal_shore", "cal_cliffs") else 0
+    return g.grade(shot, s.pop("haze"), sun, 430 if relic else SIGHT[shot], ceiling=60, sun_size=size, gusts=gust, extra=sky_of(look, shot), **s)
 
 
 def frame(look, k):
@@ -165,8 +191,26 @@ def frame(look, k):
     return a * np.clip((1.0 - np.hypot(x, y)) / .10, 0, 1)[..., None]
 
 
+def relic(look, name):
+    """Two prints of one relic: the whole scene, and a square cut around the machine."""
+    a = printed(look, "relic-" + name)
+    info = np.load(os.path.join(g.WORK, f"relic-{name}.npz"))
+    h, w = a.shape[:2]
+    x0, y0, x1, y1 = info["frame"] * (w, h, w, h)
+    side = min(max(x1 - x0, y1 - y0) * 1.13, w)
+    left = np.clip((x0 + x1) / 2 - side / 2, 0, w - side)
+    top = np.clip(y1 + side * .10 - side, 0, h - side)
+    im = Image.fromarray((a * 255 + .5).astype("uint8"))
+    for folder, size, box in (("posters", (294, 390), None), ("relics", (200, 200), (left, top, left + side, top + side))):
+        os.makedirs(os.path.join(OUT, look, folder), exist_ok=True)
+        im.resize(size, Image.LANCZOS, box).save(os.path.join(OUT, look, folder, name + ".webp"), quality=88, method=6)
+    return name
+
+
 def work(job):
     look, name, shot = job
+    if name == "relic":
+        return relic(look, shot)
     folder = os.path.join(OUT, look)
     os.makedirs(folder, exist_ok=True)
     a = frame(look, shot) if name.startswith("charging") else printed(look, shot)
@@ -176,14 +220,19 @@ def work(job):
     return f"{look}/{name}"
 
 
-def main(looks):
+def main(looks, only=None):
     jobs = [(look, name, shot) for look in looks for name, shot in PICTURES[look].items()]
     if os.path.exists(os.path.join(g.WORK, f"mouth{FRAMES - 1:02d}.exr")):
-        jobs += [(look, f"charging{k:02d}", k) for look in looks if look != "giedi-prime" for k in range(FRAMES)]
+        jobs += [(look, f"charging{k:02d}", k) for look in looks if look == "arrakis" for k in range(FRAMES)]
+    relics = sorted(f[6:-4] for f in os.listdir(g.WORK) if f.startswith("relic-") and f.endswith(".exr"))
     jobs = [j for j in jobs if os.path.exists(os.path.join(g.WORK, (f"mouth{j[2]:02d}" if isinstance(j[2], int) else j[2]) + ".exr"))]
-    with concurrent.futures.ProcessPoolExecutor(5) as pool:
-        print(len(list(pool.map(work, jobs))), "plates")
+    jobs += [(look, "relic", name) for look in looks for name in relics]
+    if only:
+        jobs = [j for j in jobs if only in (j[1], j[2])]
+    with concurrent.futures.ProcessPoolExecutor(int(os.environ.get("ARRAKIS_JOBS", 6))) as pool:
+        print(len(list(pool.map(work, jobs, chunksize=2))), "plates")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:] or list(LOOKS))
+    chosen = [a for a in sys.argv[1:] if a in LOOKS]
+    main(chosen or list(LOOKS), next((a for a in sys.argv[1:] if a not in LOOKS), None))

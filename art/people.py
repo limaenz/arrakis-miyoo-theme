@@ -5,12 +5,11 @@
 
 import math
 import os
+import sys
 
 import bpy
 import numpy as np
 from mathutils import Matrix
-
-import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import studio as st  # noqa: E402
@@ -28,10 +27,15 @@ WALK = dict(STAND, knee_l=((.24, .11, .52), .062), foot_l=((.36, .11, .09), .05)
             foot_r=((-.42, -.12, .14), .05), toe_r=((-.30, -.12, .04), .04), chest=((.06, 0, 1.33), .145), neck=((.10, 0, 1.51), .055), head=((.14, 0, 1.64), .092),
             crown=((.13, 0, 1.74), .075), hand_l=((-.12, .27, .96), .035), hand_r=((.18, -.27, 1.0), .035), shoulder_l=((.04, .19, 1.44), .062),
             shoulder_r=((.06, -.19, 1.44), .062))
+RIDE = dict(STAND, waist=((-.10, 0, 1.10), .115), chest=((-.24, 0, 1.29), .145), neck=((-.27, 0, 1.47), .055), head=((-.24, 0, 1.61), .092), crown=((-.26, 0, 1.71), .075),
+            shoulder_l=((-.22, .19, 1.41), .062), shoulder_r=((-.22, -.19, 1.41), .062), elbow_l=((.05, .25, 1.30), .045), elbow_r=((.05, -.25, 1.30), .045),
+            hand_l=((.30, .20, 1.33), .035), hand_r=((.30, -.20, 1.33), .035), knee_l=((.22, .15, .52), .062), foot_l=((.24, .17, .08), .05), toe_l=((.39, .19, .04), .04),
+            knee_r=((-.02, -.15, .49), .062), foot_r=((-.22, -.17, .08), .05), toe_r=((-.08, -.19, .04), .04))
 BONES = [("pelvis", "waist"), ("waist", "chest"), ("chest", "neck"), ("neck", "head"), ("head", "crown")] + [
     (a + s, b + s) for s in ("_l", "_r") for a, b in (("shoulder", "elbow"), ("elbow", "hand"), ("hip", "knee"), ("knee", "foot"), ("foot", "toe"))] + [
     ("chest", "shoulder_l"), ("chest", "shoulder_r"), ("pelvis", "hip_l"), ("pelvis", "hip_r")]
-POSES = {"stand": (STAND, (-.55, .83), 26.0), "calm": (STAND, (-.9, .35), 6.0), "walk": (WALK, (-1, .15), 9.0)}  # joints, wind direction, wind strength
+POSES = {"stand": (STAND, (-.55, .83), 26.0), "calm": (STAND, (-.9, .35), 6.0), "walk": (WALK, (-1, .15), 9.0),
+         "ride": (RIDE, (-1, .10), 34.0)}  # joints, wind direction, wind strength
 
 
 def body(joints):
@@ -93,7 +97,7 @@ def simulate(name, frames=64):
     figure.modifiers.new("hit", "COLLISION")
     figure.collision.thickness_outer = .012
     figure.collision.cloth_friction = 12
-    v = cloak(joints, narrow=.62, hem=.56) if name == "walk" else cloak(joints)
+    v = cloak(joints, narrow=.62, hem=.56 if name == "walk" else .66) if name in ("walk", "ride") else cloak(joints)
     rows, around = v.shape[:2]
     cape = st.grid_mesh("cape", v, rows, around)
     pin = cape.vertex_groups.new(name="pin")

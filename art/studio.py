@@ -212,7 +212,7 @@ def render(name, w=640, h=480, samples=96, transparent=True):
     s.cycles.samples = samples
     s.cycles.use_denoising = True
     s.cycles.max_bounces, s.cycles.diffuse_bounces = 4, 3
-    s.render.threads_mode, s.render.threads = "FIXED", 10
+    s.render.threads_mode, s.render.threads = "FIXED", int(os.environ.get("ARRAKIS_THREADS", 10))
     s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = w, h, 100
     s.render.film_transparent = transparent
     s.view_settings.view_transform = "Raw"

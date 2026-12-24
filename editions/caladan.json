@@ -1,0 +1,25 @@
+{
+  "name": "Caladan",
+  "description": "Mist, stone and a grey sea. For RedOnion and stock Onion.",
+  "wordmark": "CALADAN",
+  "plates": "caladan",
+  "charging": "rings",
+  "music": "tides",
+  "click": "drop",
+  "colors": {
+    "ink": "#04080A",
+    "background": "#0B1416",
+    "bar": "#05090B",
+    "panel": "#101C1F",
+    "border": "#4C6669",
+    "text": "#EAF2F0",
+    "muted": "#A3B9B8",
+    "selection": "#2B4E52",
+    "selection_end": "#0C191C",
+    "selection_text": "#FFFFFF",
+    "accent": "#9AD0C4",
+    "accent_text": "#04110F",
+    "danger": "#FF7D6B",
+    "stone": "#7F9796"
+  }
+}

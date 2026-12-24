@@ -1,10 +1,12 @@
 """What moves and what you hear."""
 
 import json
+import os
 import subprocess
 import wave
 
 import numpy as np
+from conftest import EDITIONS, HERE, builder
 from PIL import Image
 
 from arrakis import audio
@@ -37,8 +39,8 @@ def test_frames_end_in_black(theme):
 
 
 def decoded(path):
-    raw = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", path, "-f", "s16le", "-ac", "1", "-"], capture_output=True, check=True).stdout
-    return np.frombuffer(raw, "<i2") / 32768
+    raw = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", path, "-f", "s16le", "-ac", "2", "-"], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, "<i2").reshape(-1, 2).T / 32768
 
 
 def test_music(theme):
@@ -47,17 +49,32 @@ def test_music(theme):
     assert len(info) == 1 and info[0]["codec_name"] == "mp3"
     assert info[0]["sample_rate"] == "48000", "any other rate plays at the wrong speed"
     sound = decoded(path)
-    assert 30 <= len(sound) / 48000 <= 90
+    assert info[0]["channels"] == 2
+    assert 30 <= sound.shape[1] / 48000 <= 90
     assert np.abs(sound).max() < .85
     assert abs(audio.loudness(sound) - audio.LOUDNESS) < 1
-    assert np.abs(sound[:1200]).max() < .003 and np.abs(sound[-4800:]).max() < .003, "the loop needs silent ends"
+    assert np.abs(sound[:, :1200]).max() < .003 and np.abs(sound[:, -4800:]).max() < .003, "the loop needs silent ends"
 
 
 def test_music_has_no_dropout(theme):
-    sound = decoded(theme.file("sound", "bgm.mp3"))
+    sound = decoded(theme.file("sound", "bgm.mp3")).mean(0)
     middle = sound[4 * 48000:-6 * 48000]
     level = np.sqrt(np.mean(middle[:len(middle) // 24000 * 24000].reshape(-1, 24000) ** 2, axis=1))
     assert level.min() > .002
+
+
+def test_music_survives_the_single_speaker(theme):
+    """The Miyoo has one speaker: what is heard with headphones must not cancel out when both sides are added."""
+    sound = decoded(theme.file("sound", "bgm.mp3"))
+    middle, side = sound.mean(0), (sound[0] - sound[1]) / 2
+    assert np.mean(middle ** 2) > 1.5 * np.mean(side ** 2)
+    assert abs(10 * np.log10(np.mean(sound[0] ** 2) / np.mean(sound[1] ** 2))) < 2, "one side is louder"
+
+
+def test_every_theme_has_its_own_music_and_motion():
+    editions = [builder.load_edition(os.path.join(HERE, "editions", e + ".json")) for e in EDITIONS]
+    for key in ("music", "charging", "plates"):
+        assert len({e[key] for e in editions}) == len(editions), key
 
 
 def test_navigation_sound(theme):

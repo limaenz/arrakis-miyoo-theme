@@ -4,9 +4,8 @@ import math
 
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector
-
 import studio as st
+from mathutils import Matrix, Vector
 
 
 def soft(a, b, x):
@@ -15,7 +14,7 @@ def soft(a, b, x):
 
 
 # -------------------------------------------------------------------- worm
-def worm_skin(dark=(.115, .080, .055), light=(.30, .215, .145)):
+def worm_skin(dark=(.115, .080, .055), light=(.30, .215, .145), cracks=.7):
     """Hide like cracked, sand-polished stone, with dust in the folds."""
     m, nodes, links, bsdf = st.material("worm")
     bsdf.inputs["Roughness"].default_value = .82
@@ -34,12 +33,23 @@ def worm_skin(dark=(.115, .080, .055), light=(.30, .215, .145)):
     links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
     links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
     b1, b2 = nodes.new("ShaderNodeBump"), nodes.new("ShaderNodeBump")
-    b1.inputs["Strength"].default_value, b1.inputs["Distance"].default_value = .7, .5
+    b1.inputs["Strength"].default_value, b1.inputs["Distance"].default_value = cracks, .5
     b2.inputs["Strength"].default_value, b2.inputs["Distance"].default_value = .8, .9
     links.new(scales.outputs["Distance"], b1.inputs["Height"])
     links.new(noise.outputs["Fac"], b2.inputs["Height"])
     links.new(b1.outputs["Normal"], b2.inputs["Normal"])
     links.new(b2.outputs["Normal"], bsdf.inputs["Normal"])
+    if cracks < .5:  # seen from close by: fine wrinkles do what the cracks do from afar
+        fine, b3 = nodes.new("ShaderNodeTexNoise"), nodes.new("ShaderNodeBump")
+        fine.inputs["Scale"].default_value, fine.inputs["Detail"].default_value, fine.inputs["Roughness"].default_value = 1.5, 12, .7
+        squash = nodes.new("ShaderNodeMapping")
+        squash.inputs["Scale"].default_value = (1.8, 1, .28)
+        b3.inputs["Strength"].default_value, b3.inputs["Distance"].default_value = .7, .55
+        links.new(coords.outputs["Object"], squash.inputs["Vector"])
+        links.new(squash.outputs["Vector"], fine.inputs["Vector"])
+        links.new(fine.outputs["Fac"], b3.inputs["Height"])
+        links.new(b2.outputs["Normal"], b3.inputs["Normal"])
+        links.new(b3.outputs["Normal"], bsdf.inputs["Normal"])
     return m
 
 
@@ -47,7 +57,7 @@ def frame_to(ob, position, direction):
     ob.matrix_world = Matrix.Translation(Vector(position)) @ Vector(direction).to_track_quat("Z", "Y").to_matrix().to_4x4()
 
 
-def maw(position, direction, radius, skin, open_=1.0, spin=0.0, seed=9):
+def maw(position, direction, radius, skin, open_=1.0, spin=0.0, seed=9, lobe=.045):
     """The mouth: a heavy rim, a throat that falls away, and ring after ring of fine baleen."""
     rings, around = 260, 480
     a = np.linspace(0, 2 * math.pi, around, endpoint=False)
@@ -60,7 +70,7 @@ def maw(position, direction, radius, skin, open_=1.0, spin=0.0, seed=9):
     r, z = (np.convolve(np.pad(q, 12, "edge"), kernel, "valid") for q in (r, z))
     inner = soft(.36, .5, s)
     r = np.where(inner > 0, r * (1 - inner * (1 - open_) * .5), r)
-    lobes = 1 + (.045 * np.cos(3 * a)[None] + .02 * np.sin(5 * a + 1)[None]) * np.exp(-((s - .28) / .2) ** 2)[:, None]
+    lobes = 1 + (lobe * np.cos(3 * a)[None] + .02 * np.sin(5 * a + 1)[None]) * np.exp(-((s - .28) / .2) ** 2)[:, None]
     crease = 1 + (.012 * np.sin(61 * a)[None] + .01 * np.sin(97 * a + 2)[None]) * (.35 + inner[:, None])
     fold = 1 + .02 * np.sin(s * 95)[:, None] * inner[:, None]
     R = r[:, None] * lobes * crease * fold
@@ -101,6 +111,76 @@ def maw(position, direction, radius, skin, open_=1.0, spin=0.0, seed=9):
     for ob in parts:
         frame_to(ob, position, direction)
     return parts
+
+
+def worm_body(points, radius, skin, ring=.42, seed=5):
+    """The animal behind the mouth: a tube of overlapping plates along a path (from the head backwards)."""
+    path = np.array(points, float)
+    step = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
+    rows, around = 620, 360
+    t = np.linspace(0, step[-1], rows)
+    line = np.stack([np.interp(t, step, path[:, k]) for k in range(3)], -1)
+    kernel = np.hanning(121) / np.hanning(121).sum()
+    line = np.stack([np.convolve(np.pad(line[:, k], 60, "reflect", reflect_type="odd"), kernel, "valid") for k in range(3)], -1)
+    ahead = np.gradient(line, axis=0)
+    ahead /= np.linalg.norm(ahead, axis=1, keepdims=True)
+    side = np.cross(ahead, [0, 0, 1.0])
+    side /= np.linalg.norm(side, axis=1, keepdims=True)
+    up = np.cross(side, ahead)
+    a = np.linspace(0, 2 * math.pi, around, endpoint=False)
+    rng = np.random.default_rng(seed)
+    wave = sum(rng.uniform(.3, 1) * np.sin(k * a + rng.uniform(0, 6)) for k in (3, 5, 8, 13)) / 3
+    u = (t / (ring * radius))[:, None] + .10 * wave[None]
+    saw = u - np.floor(u)
+    plate = .07 * (1 - saw) ** .6 - .05 * np.exp(-((saw - .97) / .035) ** 2)  # each ring laps over the next
+    seams = .010 * np.sin(47 * a + np.floor(u) * 2.1) * (1 - saw) + .008 * np.sin(83 * a + np.floor(u) * 4)
+    r = radius * (1 + plate + seams)
+    v = line[:, None] + r[..., None] * (np.cos(a)[None, :, None] * side[:, None] + np.sin(a)[None, :, None] * up[:, None])
+    ob = st.grid_mesh("worm", v, rows, around, wrap=True)
+    ob.data.materials.append(skin)
+    return ob
+
+
+def rod(a, b, r, mat):
+    """A straight bar between two points: ropes, hooks, blades."""
+    a, b = Vector(a), Vector(b)
+    bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=(b - a).length, vertices=12, location=(a + b) / 2)
+    ob = bpy.context.object
+    ob.rotation_euler = (b - a).to_track_quat("Z", "Y").to_euler()
+    ob.data.materials.append(mat)
+    return ob
+
+
+def crysknife(x, y, z, length=.30, lean=.10):
+    """A blade ground from a worm's tooth, standing in the sand."""
+    tooth = st.plain("tooth", (.72, .64, .50), .32, bump=.12, scale=30)
+    grip = st.plain("grip", (.05, .036, .026), .8, bump=.6, scale=120)
+    rows, around = 120, 48
+    s = np.linspace(0, 1, rows)
+    a = np.linspace(0, 2 * math.pi, around, endpoint=False)
+    wide = np.interp(s, [0, .1, .35, .7, .9, 1], [.0005, .013, .0245, .0265, .021, .014])  # tip in the sand at s = 0
+    thick = wide * .34
+    bend = .075 * (1 - s) ** 2
+    lens = np.abs(np.sin(a)) ** 1.6 * np.sign(np.sin(a))
+    v = np.stack([bend[:, None] + wide[:, None] * np.cos(a), thick[:, None] * lens, np.broadcast_to((s * length)[:, None], (rows, around))], -1)
+    blade = st.grid_mesh("blade", v, rows, around, wrap=True)
+    blade.data.materials.append(tooth)
+    turns = [(.0135 + .0014 * (k % 2), length + .004 + k * .0042) for k in range(26)]
+    handle = lathe([(0, length - .002), (.019, length), (.019, length + .006)] + [(r, h + .004) for r, h in turns] + [(.018, length + .122), (.014, length + .132), (0, length + .134)], grip)
+    for ob in (blade, handle):
+        ob.matrix_world = Matrix.Translation((x, y, z)) @ Matrix.Rotation(lean, 4, "Y") @ Matrix.Rotation(1.25, 4, "Z")
+
+
+def tube(position, direction, radius, length, mat, wall=.12, ribs=26):
+    """A Guild heighliner: a hollow cylinder large enough to hold cities."""
+    keys = []
+    for k in range(ribs):
+        x0, x1 = -length / 2 + length * k / ribs, -length / 2 + length * (k + .82) / ribs
+        keys += [(radius, x0), (radius, x1), (radius * .985, x1), (radius * .985, x1 + length / ribs * .18)]
+    keys += [(radius * (1 - wall), length / 2)] + [(radius * (1 - wall - .012 * (k % 2)), length / 2 - length * k / 40) for k in range(41)] + [(radius, -length / 2)]
+    ob = lathe(keys, mat, around=160)
+    frame_to(ob, position, direction)
+    return ob
 
 
 def plug(depth):

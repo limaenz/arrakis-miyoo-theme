@@ -35,7 +35,7 @@ def out(tmp_path_factory, request):
     try:
         folder.mkdir()
     except FileExistsError:  # another process is building
-        for _ in range(1200):
+        for _ in range(6000):
             if done.exists():
                 return str(folder)
             time.sleep(.1)

@@ -1,18 +1,23 @@
 # Arrakis: a Dune-inspired theme pack for the Miyoo Mini Plus
 
-Four themes for [RedOnion](https://github.com/Amiga500/Onion) and [Onion](https://github.com/OnionUI/Onion), designed like frames of a film: rendered desert,
-worm and architecture, with their own icons, fonts, charging animations, music and sounds. Everything is made by the code in this repository.
+Five themes for [RedOnion](https://github.com/Amiga500/Onion) and [Onion](https://github.com/OnionUI/Onion), designed like frames of a film: rendered desert,
+worm, sea and architecture, with their own icons, fonts, charging animations, music and sounds. Everything is made by the code in this repository.
 
-![Boot, shutdown and home screens of the four themes](docs/images/hero.webp)
+![Boot, shutdown and home screens of the five themes](docs/images/hero.webp)
+
+Thinking machines are forbidden in the Imperium, so here **every console is a relic**: a colossal machine half swallowed by the sand, its screen still awake.
+
+![Relics](docs/images/relics.webp)
 
 | Theme | Place | Charging animation | Music |
 |---|---|---|---|
-| **Arrakis** | Low sun, pale dust | Shai-Hulud's mouth, lit from the throat | Throat drone, frame drums in ten, a lone voice |
-| **Arrakis Night** | The same desert under two moons | The mouth in moonlight | Wind, falling water, a distant voice |
-| **Giedi Prime** | White stone and a black sun, in infrared | An eclipse that breathes | Machines in five, struck metal |
-| **New Arrakeen** | The capital at dusk, amber and black | The mouth, in embers | Low horns, a slow drum, a voice |
+| **Arrakis** | Low sun, pale dust | Sand running into Shai-Hulud's mouth | Throat drone, baliset, frame drums in ten, a lone voice |
+| **Arrakis Night** | The same desert under two moons | The first moon goes through its phases as the second passes | A sleeping choir, falling water, a reed far off |
+| **Giedi Prime** | White stone and a black sun, in infrared | An eclipse that breathes | Machines in five, struck metal, a rank of throats |
+| **New Arrakeen** | The capital at dusk, amber and black | A vortex of spice | Low strings and choir, a slow drum, a voice |
+| **Caladan** | Mist, stone and a grey sea | A drop falls into dark water | Surf, rain, a drone and old pipes |
 
-All four work on RedOnion and on stock Onion.
+All five work on RedOnion and on stock Onion.
 
 > [!IMPORTANT]
 > These themes have not been tried on a real Miyoo yet. They were tested on a PC with RedOnion's own menu code.
@@ -28,6 +33,13 @@ The system deletes the zip from the card after unpacking it, so keep your copy. 
 
 To undo, apply any other theme. These themes hold only pictures, sounds, fonts and settings: no scripts, and nothing that writes outside their own folder.
 
+## Carousel
+
+RedOnion can show the consoles as a carousel, and each theme has a poster for all 58. This is your setting, not the theme's: on the SD card, copy
+[extras/console-view.json](extras/console-view.json) to `.tmp_update/config/`. If that file already exists, keep a copy of it. To go back to the grid, delete it.
+
+![The carousel in three of the themes](docs/images/carousel.webp)
+
 ## Screens
 
 | | |
@@ -36,22 +48,23 @@ To undo, apply any other theme. These themes hold only pictures, sounds, fonts a
 | **Arrakis Night** | ![Twelve screens of Arrakis Night](docs/images/arrakis-night/screens.webp) |
 | **Giedi Prime** | ![Twelve screens of Giedi Prime](docs/images/giedi-prime/screens.webp) |
 | **New Arrakeen** | ![Twelve screens of New Arrakeen](docs/images/new-arrakeen/screens.webp) |
+| **Caladan** | ![Twelve screens of Caladan](docs/images/caladan/screens.webp) |
 
 **Charging**
 
-![Sandworm mouth](docs/images/arrakis/charging.webp) ![Sandworm mouth by night](docs/images/arrakis-night/charging.webp) ![Black sun](docs/images/giedi-prime/charging.webp)
+![Sandworm mouth](docs/images/arrakis/charging.webp) ![Two moons](docs/images/arrakis-night/charging.webp) ![Black sun](docs/images/giedi-prime/charging.webp) ![Spice vortex](docs/images/new-arrakeen/charging.webp) ![Drop in water](docs/images/caladan/charging.webp)
 
 **Events:** boot, shutdown, saving, and low battery, shown as low water.
 
 ![Event screens](docs/images/arrakis/events.webp)
 
-**Icons:** 58 for consoles and 42 for apps, as bas-relief in dark stone.
+**Icons:** 58 consoles as relics, and 42 app signs cut in stone and lit from inside.
 
 ![Console icons](docs/images/arrakis/consoles.webp)
 
 ## Use the film's music, or any track you own
 
-The Dune soundtracks are copyrighted, so they are not included. The four tracks here are original and only share the mood.
+The Dune soundtracks are copyrighted, so they are not included. The five tracks here are original and only share the mood.
 If you own a track, this puts it in your copy of the theme, converted to the rate the device needs:
 
 ```bash
@@ -77,7 +90,7 @@ python3 -m pytest -n 4                               # add --render to include t
 The photographs are already in the repository; only changing them needs Blender ([how](docs/design.md#how-the-pictures-are-made)).
 
 - [How to create a theme](docs/creating-a-theme.md): the complete guide to the format, with sizes, sound, motion, limits and common mistakes. It applies to any theme.
-- [Design notes](docs/design.md): how these four were designed, and what they owe to the films.
+- [Design notes](docs/design.md): how these five were designed, and what they owe to the films.
 
 ## What is tested
 

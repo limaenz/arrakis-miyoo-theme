@@ -30,7 +30,7 @@ def test_validator_accepts_it(theme):
 
 
 def test_it_is_small(theme):
-    assert os.path.getsize(theme.zip) < 12 * 2**20
+    assert os.path.getsize(theme.zip) < 16 * 2**20
     assert validate(theme.path)[0][1].memory < 16 * 2**20, "half of what the menu allows"
 
 

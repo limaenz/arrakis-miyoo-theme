@@ -53,16 +53,45 @@ def noise(h, w, size, seed):
     return blur(np.random.default_rng(seed).standard_normal((h, w)), size) * size * 3.5
 
 
+def shafts(light, at, strength, reach=.62, steps=36):
+    """Light that leaks through dusty air: the bright parts smeared away from the point where they come from."""
+    h, w = light.shape[:2]
+    small = light[: h // 2 * 2, : w // 2 * 2].reshape(h // 2, 2, w // 2, 2, 3).mean((1, 3))
+    hh, ww = small.shape[:2]
+    y, x = np.mgrid[0:hh, 0:ww].astype(float)
+    cx, cy, out, total = at[0] * ww, at[1] * hh, np.zeros_like(small), 0
+    for k in range(steps):
+        q = 1 - reach * k / steps
+        weight = (1 - k / steps) ** 1.2
+        i, j = np.clip(cy + (y - cy) * q, 0, hh - 1).astype(int), np.clip(cx + (x - cx) * q, 0, ww - 1).astype(int)
+        out += small[i, j] * weight
+        total += weight
+    out = blur(out / total, 1.6)
+    return strength * np.repeat(np.repeat(out, 2, 0), 2, 1)[:h, :w]
+
+
 def film(x):
     """A soft shoulder and toe (ACES-like fit)."""
     x = np.clip(x, 0, None)
     return np.clip(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0, 1)
 
 
+def despeckle(color, size=8, limit=1.45):
+    """Remove the few blobs a small number of samples leaves on water: anything much brighter than its surroundings."""
+    from PIL import ImageFilter
+    grey = color.mean(-1)
+    top = max(float(np.percentile(grey, 99)), 1e-6)
+    near = np.asarray(Image.fromarray((np.clip(grey / top, 0, 1) * 255).astype("uint8")).filter(ImageFilter.MedianFilter(size * 2 + 1))) / 255 * top
+    spot = Image.fromarray(((grey > near * limit + .02 * top) * 255).astype("uint8")).filter(ImageFilter.MaxFilter(5))
+    return np.where((np.asarray(spot) > 0)[..., None], color * (near / np.maximum(grey, 1e-6))[..., None], color)
+
+
 def grade(name, haze, sun=None, visibility=900, ceiling=90, floor=0, exposure=1.0, saturation=1.0, glow=.16, grain=.016, sun_color=(1, .86, .62),
-          sun_size=.0, sun_power=.9, horizon=None, zenith=None, tint=(1, 1, 1), contrast=1.0, gusts=.0, seed=4, mono=False, extra=None, wash=None, source=None):
+          sun_size=.0, sun_power=.9, horizon=None, zenith=None, tint=(1, 1, 1), contrast=1.0, gusts=.0, seed=4, mono=False, extra=None, wash=None, source=None, rays_from=None, plume=None):
     """haze, horizon and zenith are linear colours; visibility is the distance in metres at which haze takes over."""
     color, alpha, depth, position, info = load(source or name)
+    if name == "cal_cliffs":
+        color = despeckle(color)
     if wash:  # pull the light towards one colour: moonlight, embers
         amount, hue = wash
         color = color * (1 - amount) + amount * (color @ np.array([.30, .55, .15]))[..., None] * np.array(hue)
@@ -90,11 +119,22 @@ def grade(name, haze, sun=None, visibility=900, ceiling=90, floor=0, exposure=1.
     if gusts:
         cloud = np.clip(.5 + noise(h, w, 34, seed) * .5 + noise(h, w, 11, seed + 1) * .2, 0, 1)
         amount = np.clip(amount + gusts * cloud * np.clip(far / visibility, 0, 1) * height * (alpha > .5), 0, 1)
+    if plume:  # sand in the air around something: (distance, depth, height, strength)
+        where, deep, tall, strength = plume
+        cloud = np.clip(.62 + noise(h, w, 40, seed + 5) * .42 + noise(h, w, 15, seed + 6) * .26 + noise(h, w, 6, seed + 7) * .12, 0, 1.3)
+        mist = 1 / (1 + np.exp(-(np.where(alpha > .5, depth, 1e4) - where) / (deep * .25)))
+        level = info["matrix"][2, 3] + d[..., 2] / np.hypot(d[..., 0], d[..., 1]) * where  # how high the line of sight is over there
+        dust = strength * cloud * mist * np.exp(-np.clip(level - floor, 0, None) / tall)
+        amount = np.where(alpha > .5, 1 - (1 - amount) * (1 - np.clip(dust, 0, .92)), 1)
+        solid = np.maximum(solid, np.clip(dust, 0, .92)[..., None])
     amount = amount[..., None]
     out = (color * (1 - amount) + veil * amount * solid) + sky * (1 - solid)
     if extra:
         out = extra(out, d, alpha, depth, position)
     out *= exposure
+    if rays_from:
+        u, v, strength = rays_from
+        out = out + shafts(np.clip(out - .45, 0, 3), (u, v), strength)
     out += glow * (blur(np.clip(out - .7, 0, 4), 14) + .6 * blur(np.clip(out - .7, 0, 4), 46))
     out = film(out * np.array(tint))
     grey = (out @ np.array([.2126, .7152, .0722]))[..., None]

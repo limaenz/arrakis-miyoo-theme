@@ -1,6 +1,7 @@
 """What you see: readable text, right sizes, pictures the menu can use."""
 
 import os
+import struct
 
 import numpy as np
 import pytest
@@ -8,7 +9,7 @@ from PIL import Image, ImageFont
 from validate import USUAL, color, contrast, luma
 
 from arrakis import plates
-from arrakis.devices import APPS, CONSOLES
+from arrakis.devices import APPS, CONSOLES, POSTER
 
 
 def picture(theme, name):
@@ -129,6 +130,39 @@ def test_icon_pack_is_complete(theme):
         assert Image.open(theme.file("icons", "app", name + ".png")).size == (74, 74)
 
 
+def test_carousel_has_a_picture_for_every_console(theme):
+    """Named after the folder in Emu/, and no larger than the menu shows: it scales by picking pixels, which looks rough."""
+    folders = {folder for _, _, folder in CONSOLES.values()} | {"_default"}
+    for sub, size in ((("consoles",), POSTER), (("consoles", "small-src"), (96, 96))):
+        names = {f[:-4] for f in os.listdir(theme.file(*sub)) if f.endswith(".png")}
+        assert names == folders
+        for name in names:
+            assert Image.open(theme.file(*sub, name + ".png")).size == size, name
+    assert not os.path.exists(theme.file("consoles", "small")), "RedOnion makes these itself"
+
+
+def test_posters_carry_a_readable_title(theme):
+    """White letters in the sky: the picture behind them must be dark enough."""
+    for name in ("sfc", "gb", "arcade", "_default"):
+        area = np.asarray(Image.open(theme.file("consoles", name + ".png")).convert("RGB")).astype(float)[14:40]
+        corner = np.concatenate([area[:, 4:30].reshape(-1, 3), area[:, -30:-4].reshape(-1, 3)])
+        assert contrast((255, 255, 255), corner.mean(0)) >= 3, name
+
+
+def test_fonts_are_not_thickened_or_slanted_by_the_menu(theme):
+    """SDL_ttf fakes bold and italics unless the font says that it already is."""
+    for font in ("ArrakisDisplay.ttf", "ArrakisText.ttf"):
+        with open(theme.file(font), "rb") as f:
+            data = f.read()
+        tables = {}
+        for i in range(struct.unpack(">H", data[4:6])[0]):
+            tag, _, offset, _ = struct.unpack(">4sIII", data[12 + 16 * i:28 + 16 * i])
+            tables[tag] = offset
+        selection, = struct.unpack(">H", data[tables[b"OS/2"] + 62:tables[b"OS/2"] + 64])
+        style, = struct.unpack(">H", data[tables[b"head"] + 44:tables[b"head"] + 46])
+        assert selection & 0b100001 == 0b100001 and style & 3 == 3, font
+
+
 def test_console_icons_are_all_different(theme):
     seen = {}
     for name in CONSOLES:
@@ -177,6 +211,8 @@ def test_every_look_has_every_photograph():
     for look in plates.LOOKS:
         for name in ("boot", "off", "save", "background"):
             assert plates.plate(look, name).shape == (480, 640, 3), (look, name)
+        for name in CONSOLES:
+            assert plates.plate(look, "relics/" + name).shape == (200, 200, 3) and plates.plate(look, "posters/" + name).shape == (390, 294, 3), (look, name)
         for name in CARDS:
             h, w = plates.plate(look, name).shape[:2]
             assert h >= 480 and w >= 264, (look, name)

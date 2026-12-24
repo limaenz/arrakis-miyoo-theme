@@ -9,6 +9,7 @@ menu on a PC. What only a device can show is listed at the [end](#not-confirmed-
 - [Files](#files)
 - [config.json](#configjson)
 - [Pictures](#pictures)
+- [Console pictures](#console-pictures)
 - [Backgrounds](#backgrounds)
 - [The light selection bar](#the-light-selection-bar)
 - [Events](#events)
@@ -54,9 +55,9 @@ An edition file accepts:
 | Key | Values |
 |---|---|
 | `name`, `description`, `wordmark` | Text; `wordmark` is the lettering on the boot and home screens, two words at most |
-| `plates` | The set of photographs: `arrakis`, `night`, `giedi-prime`, `new-arrakeen`, or a folder you add to `arrakis/plates` |
-| `charging` | `worm` (needs `charging00` to `charging23` in the plates), `eclipse` |
-| `music` | `caravan`, `moons`, `foundry`, `throne` |
+| `plates` | The set of photographs: `arrakis`, `night`, `giedi-prime`, `new-arrakeen`, `caladan`, or a folder you add to `arrakis/plates` |
+| `charging` | `worm` (needs `charging00` to `charging23` in the plates), `moons`, `eclipse`, `spice`, `rings` |
+| `music` | `caravan`, `moons`, `foundry`, `throne`, `tides` |
 | `click` | `thumper`, `drop`, `anvil` |
 | `background_level` | Optional: brightness of the lightest part of the page behind the lists, 0 to 255; 80 if absent |
 | `colors` | 14 colours as `#RRGGBB` |
@@ -143,7 +144,8 @@ Colours are always `#RRGGBB`. [config.py](../arrakis/config.py) writes a complet
 | `AdobeBlank.ttc` | Empty on purpose, to hide text |
 
 - Avoid variable fonts, because the device cannot choose their weight. Make a fixed one with `fonttools varLib.instancer`.
-- The menu thickens the list font in Settings, Apps and context menus. A medium weight looks right in both.
+- The menu fakes bold in Settings, Apps and context menus, and italics in the hints: it smears and slants the letters. A font that says it already is bold and italic
+  is left alone. Set bits 0 and 5 of `fsSelection` in its `OS/2` table and bits 0 and 1 of `macStyle` in `head` ([example](../tools/build_font.py)). Checked on a PC with SDL_ttf 2.0.10.1, the version in the card's `miyoo/lib`.
 
 ## Pictures
 
@@ -179,6 +181,19 @@ The screen is 640x480: title from y 0 to 59, list from 60 to 419, footer from 42
 
 **Icons:** consoles 120x130 in `icons/`, apps 74x74 in `icons/app/`. In the grid the console's name is written over the last 25 rows or so of the icon,
 so keep the drawing above them. Without an `icons` folder, applying the theme with icons enabled brings back the default ones.
+
+## Console pictures
+
+RedOnion only. They appear when the user chooses the carousel or the list for the consoles.
+
+| File | Size | Notes |
+|---|---|---|
+| `consoles/<folder>.png` | 196x260 here; at most 560x260 | Named after the folder in `Emu`, in lower case. `_default.png` for the rest |
+| `consoles/small-src/<folder>.png` | Square, 96 to 128 | Masters for the list's small pictures. RedOnion makes the final sizes |
+| `consoles/small/` | | **Never include it.** RedOnion generates it |
+
+- The menu shrinks a picture by picking pixels, which looks rough, and never enlarges one. At 196x260 it is drawn as it is in the carousel, name and count included, and in the list.
+- The neighbours are drawn at 70% of the size and 50% of the opacity, unless the user changes it.
 
 ## Backgrounds
 
@@ -249,7 +264,7 @@ What the system shows or plays when something happens:
 |---|---|---|
 | Use | Menu music, repeating | Each move |
 | Format | MP3, **48000 Hz** | 16-bit PCM WAV; other rates are converted |
-| Suggestion | Mono, 96 kbps, 40 to 90 s, up to 1 MB | 50 to 120 ms, quiet |
+| Suggestion | 96 to 112 kbps, 40 to 90 s, up to 1 MB; in stereo, check that it still sounds right in mono | 50 to 120 ms, quiet |
 | If absent | Silence | The default sound |
 
 - **Volume:** both follow Menu sound (0 to 20). There is no separate volume, so balance the two files.

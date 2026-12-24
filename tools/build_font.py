@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Make the two theme fonts from Jost (SIL OFL 1.1).
 
-  Arrakis Text     Jost Regular with numerals of one width; for lists. Regular, because the menu thickens this
-                   font itself in Settings, Apps and context menus.
+  Arrakis Text     Jost at a weight between Regular and Medium, with numerals of one width; for lists.
   Arrakis Display  Jost Book, capitals only, widely spaced, A without a crossbar; for titles, hints and counters.
 
 Usage: python3 tools/build_font.py 'Jost[wght].ttf'
@@ -65,10 +64,14 @@ def rename(font, family):
     for record in list(names.names):
         if record.nameID in (1, 3, 4, 6, 16, 17, 21, 22, 25):
             names.removeNames(nameID=record.nameID)
-    for number, text in ((1, family), (2, "Regular"), (3, family + " 1.0"), (4, family), (6, family.replace(" ", "") + "-Regular")):
+    for number, text in ((1, family), (2, "Regular"), (3, family + " 1.1"), (4, family), (6, family.replace(" ", "") + "-Regular")):
         names.setName(text, number, 3, 1, 0x409)
         names.setName(text, number, 1, 0, 0)
-    font["OS/2"].usWeightClass = 400  # so no renderer adds a second bold
+    # The menu asks for bold in Settings and Apps, and for italics in the hints. SDL_ttf fakes both by smearing and
+    # slanting the letters, unless the font says that it already is bold or italic. So these say so, and stay as drawn.
+    font["OS/2"].usWeightClass = 400
+    font["OS/2"].fsSelection = (font["OS/2"].fsSelection & ~(1 << 6)) | 1 << 5 | 1
+    font["head"].macStyle |= 3
 
 
 def drop_layout(font):
@@ -79,7 +82,7 @@ def drop_layout(font):
 
 def main(source):
     out = os.path.join(HERE, "arrakis", "fonts")
-    for family, weight in (("Arrakis Text", 420), ("Arrakis Display", 430)):
+    for family, weight in (("Arrakis Text", 450), ("Arrakis Display", 430)):
         make(source, family, weight, out)
 
 

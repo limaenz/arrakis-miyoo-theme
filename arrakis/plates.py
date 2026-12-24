@@ -38,10 +38,17 @@ def dim(array, level, color=1.0):
 
 def background(edition):
     """The page behind every list: the landscape at dusk, held down so that text always reads."""
-    im = dim(plate(edition["plates"], "background"), 1, 1.35)
-    im = np.clip(im, 0, None)
+    im = np.clip(dim(plate(edition["plates"], "background"), 1, 1.45), 0, None)
     light = im @ LUMA
-    return im * (edition.get("background_level", 80) / np.percentile(light[60:420], 99.7))
+    im = im * (np.maximum(light, 1) / np.percentile(light, 99))[..., None] ** .65  # deeper shade, same brightest part
+    hue = rgb(edition["colors"]["border"])
+    im = im * .55 + (im @ LUMA)[..., None] * hue / (hue @ LUMA) * .45                   # the air takes the edition's colour
+    y, x = np.mgrid[0:480, 0:640]
+    im = im * (1 - .34 * np.clip(1 - np.hypot((x - 420) / 460, (y - 215) / 210), -1, 0) ** 2)[..., None]
+    light = im @ LUMA
+    level = edition.get("background_level", 80)
+    im = im * (level / np.percentile(light[60:420], 99.7))
+    return im * (np.minimum(im @ LUMA, level * 1.05) / np.maximum(im @ LUMA, 1))[..., None]  # stars must not outshine a word
 
 
 def wordmark(text, height, color, font_path, spacing=.62):

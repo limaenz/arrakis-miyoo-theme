@@ -6,9 +6,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import numpy as np  # noqa: E402
-
 import models as md  # noqa: E402
+import numpy as np  # noqa: E402
 import people as pp  # noqa: E402
 import studio as st  # noqa: E402
 
@@ -60,21 +59,67 @@ def boot():
     st.reset()
     land = st.Dunes(5, height=12)
     eye = (0, 0, float(land.at(0, 0)) + 2.2)
-    gx = 150.0
+    gx, gy, r = 156.0, 6.0, 47
     base = float(land.at(gx, 0))
 
     def heave(x, y, z):  # sand pushed up around the body, and a hollow in front
-        d = np.hypot((x - gx - 8) / 1.0, y / 1.12)
-        z = z * (1 - .75 * np.exp(-((d / 90) ** 4))) + base * .75 * np.exp(-((d / 90) ** 4))
-        z = z + 15 * np.exp(-((d - 52) / 15) ** 2) * (.85 + .15 * np.sin(np.arctan2(y, x - gx) * 9))
+        d = np.hypot(x - gx - 8, (y - gy) / 1.12)
+        z = z * (1 - .75 * np.exp(-((d / 95) ** 4))) + base * .75 * np.exp(-((d / 95) ** 4))
+        q = np.arctan2(y - gy, x - gx)
+        z = z + 12 * np.exp(-((d - 54) / 17) ** 2) * (.86 + .16 * np.sin(q * 3 + 1.1) + .05 * np.sin(q * 8 + 2)) + land.at(x * 2.3, y * 2.3) * .14 * np.exp(-((d - 54) / 30) ** 2)
         return z + 1.6 * np.exp(-((x - 24) / 9) ** 2 - (y / 30) ** 2)
     st.ground(land, eye, 0, st.sand(), change=heave)
-    md.maw((gx, 0, base + 29), (-1, .06, .34), 47, md.worm_skin(), open_=1)
+    skin = md.worm_skin((.062, .044, .031), (.235, .165, .110))
+    way = np.array([-1, .62, .34])
+    way /= np.linalg.norm(way)
+    head = np.array([gx, gy, base + 31])
+    md.maw(head, way, r * .93, skin, open_=1, lobe=.075)
+    neck = [head - way * (r * k) for k in (.12, .5, 1.0)]
+    md.worm_body([*neck, neck[-1] + (44, -48, -10), neck[-1] + (110, -130, -14), neck[-1] + (230, -230, -40)], r, skin)
     z = float(heave(np.array([24.]), np.array([0.]), land.at(np.array([24.]), np.array([0.])))[0])
     pp.person(24, 0, z - .03, .15, "stand")
-    st.light(112, 30, 9, (1, .76, .50), (.50, .43, .37), .34)
-    st.camera(eye, (100, 0, eye[2] + 21), 32)
+    st.light(118, 27, 9.5, (1, .76, .50), (.50, .43, .37), .30)
+    st.camera(eye, (100, 0, eye[2] + 21), 31)
     shoot("boot")
+
+
+def rider():
+    """Night: a Fremen stands on the back of a worm, hooks set, against the sky."""
+    st.reset()
+    land = st.Dunes(19, height=9)
+    eye = (0, -82, float(land.at(0, -82)) + 7)
+    r = 34
+    top = 25.0
+
+    def furrow(x, y, z):  # the desert runs off the animal like water off a whale
+        d = np.abs(y - 6 * np.sin(x / 90))
+        return z + 9 * np.exp(-((d - r * .92) / 9) ** 2) * (.8 + .2 * np.sin(x / 13)) - 3 * np.exp(-((d / 16) ** 2))
+    st.ground(land, eye, math.radians(90), st.sand(), change=furrow)
+    skin = md.worm_skin((.05, .038, .029), (.20, .145, .10), cracks=.12)
+    x = np.linspace(-330, 210, 19)
+    md.worm_body([(q, 6 * math.sin(q / 90), top - r + 5.5 * math.sin(q / 74 + 1.15) - max(0, abs(q + 20) - 150) * .10) for q in x[::-1]], r, skin, ring=.36)
+    import bpy
+    bpy.context.view_layer.update()
+    graph = bpy.context.evaluated_depsgraph_get()
+
+    def on_top(px, py):
+        hit, where, *_ = bpy.context.scene.ray_cast(graph, (px, py, 200), (0, 0, -1))
+        return where.z if hit else 0
+    px, py = 9.0, 6 * math.sin(9 / 90)
+    z = on_top(px, py)
+    size = 3.0  # larger than life, or the rider is four pixels
+    pp.person(px, py, z - .05, 0, "ride", height=1.82 * size)
+    rope = st.plain("rope", (.05, .04, .03), .9)
+    for side in (-1, 1):
+        far = px + 13 + side
+        hook = (far, py + side * 2.4, on_top(far, py + side * 2.4) + .2)
+        md.rod((px + .30 * size, py + side * .2 * size, z + 1.33 * size), hook, .06, rope)
+        md.rod(hook, (hook[0] + 1.6, hook[1], hook[2] - 1.2), .12, rope)
+    for q, (cx, turn) in enumerate(((-13, 0), (-19.5, .2), (-24.5, -.1))):  # others hold on behind
+        pp.person(cx, py + (q % 2) * 1.5, on_top(cx, py) - .05, turn, "calm", height=1.72 * size)
+    st.light(-24, 15, 9, (1, .78, .55), (.50, .44, .39), .30)
+    st.camera(eye, (4, 0, 27.5), 44)
+    shoot("rider")
 
 
 def walkers():
@@ -330,7 +375,69 @@ def arrakeen():
     shoot("arrakeen")
 
 
-SHOTS = {f.__name__: f for f in (boot, walkers, field, figure, mouth, card_steps, card_dune, card_thopter, card_hall, card_thumper,
+def throne():
+    """Shutdown: the emperor at the top of the steps, before a door of light."""
+    st.reset()
+    stone = md.concrete((.25, .175, .115))
+    md.box((400, 400, 1), (0, 100, -.5), mat=st.plain("floor", (.20, .14, .092), .20, bump=.015, scale=.5))
+    for k in range(22):
+        md.box((46 - k * .7, 60, .40), (0, 48 + k * .95, .2 + k * .4), mat=stone, bevel=.03)
+    for side in (-1, 1):
+        for k in range(8):
+            md.box((5, 4.2, 90), (side * (17.5 + k * .45), 2 + k * 9.5, 45), mat=stone, bevel=.15)
+            md.box((1.6, 2.6, 90), (side * (14.4 + k * .45), 2 + k * 9.5, 45), mat=stone, bevel=.1)
+        md.box((40, 7, 130), (side * 30.4, 84, 50), (0, side * .075, 0), stone)
+    top = 8.8
+    y = 48 + 21 * .95 - 30 + .5
+    pp.person(0, y, top - .03, math.radians(90), "stand", height=2.7)
+    for side in (-1, 1):
+        for k in range(9):
+            step = max(0, min(21, int((8 + k * 4.4 - 18) / .95) + 1)) * .4
+            pp.person(side * (7.6 + .2 * (k % 2)), 8 + k * 4.4, step, math.radians(90 + side * 90), "calm", height=1.95, mirror=side > 0, fine=False)
+    st.light(90, 24, 30, (1, .66, .38), (.42, .30, .21), .22, soft=1.2)
+    st.camera((0, 1.5, 1.7), (0, 40, 13.2), 36)
+    shoot("throne")
+
+
+def card_knife():
+    """Games in the capital: a crysknife, drawn and not yet blooded."""
+    st.reset()
+    dune = Ridge(41, tall=4, bend=1.5, pace=9, offset=.6)
+    x, y = 0.0, float(dune.line(0)) + .2
+    base = float(dune.at(x, y))
+
+    def pit(px, py, z):
+        d = np.hypot(px - x, py - y)
+        return z - .02 * np.exp(-((d / .035) ** 2)) + .010 * np.exp(-(((d - .06) / .022) ** 2))
+    eye = (-1.02, y - .10, base + .16)
+    st.ground(dune, eye, 0, st.sand(ripple=.035, strength=.35), rings=1500, spokes=1500, near=.2, change=pit)
+    md.crysknife(x, y, base - .03, length=.36)
+    st.light(38, 24, 9, (1, .70, .44), (.50, .40, .32), .35)
+    st.camera(eye, (x, y - .02, base + .235), 56)
+    shoot("card_knife", *CARD)
+
+
+def card_liner():
+    """Expert in the capital: a heighliner over the landing field."""
+    st.reset()
+    metal = md.concrete((.16, .125, .095))
+    md.box((9000, 9000, 1), (0, 2000, -.5), mat=st.plain("floor", (.30, .215, .14), .85, bump=.15, scale=.02))
+    md.tube((40, 1250, 640), (.52, -.80, .10), 200, 1150, metal)
+    for x, y, w, h in ((-150, 760, 60, 44), (120, 900, 90, 60), (-40, 1150, 120, 70), (220, 1200, 90, 100), (-260, 1000, 80, 90)):
+        md.box((w, w, h), (x, y, h / 2), mat=metal, bevel=2)
+        md.box((w * .6, w * .6, h * .5), (x, y, h * 1.2), mat=metal, bevel=2)
+    for k, (x, y, z) in enumerate(((-60, 700, 250), (60, 900, 330), (-20, 620, 160))):
+        md.box((16, 34, 9), (x, y, z), (0, 0, .3 * k), metal, bevel=2)
+    for i in range(9):
+        pp.person(-3 + i * .9 + .3 * math.sin(i * 5), 26 + (i % 3) * 3, 0, math.radians(90), "calm" if i % 2 else "walk", fine=False)
+    st.light(150, 24, 8, (1, .68, .40), (.45, .33, .24), .35)
+    st.camera((0, 0, 2.4), (0, 1000, 372), 27)
+    shoot("card_liner", *CARD)
+
+
+import caladan as cal  # noqa: E402
+
+SHOTS = {f.__name__: f for f in (boot, rider, throne, card_knife, card_liner, *cal.SHOTS, walkers, field, figure, mouth, card_steps, card_dune, card_thopter, card_hall, card_thumper,
                                   giedi, gp_sun, gp_arena, gp_corridor, gp_fins, arrakeen)}
 
 if __name__ == "__main__":

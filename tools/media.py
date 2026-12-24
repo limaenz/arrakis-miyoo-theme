@@ -10,6 +10,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 IMAGES = os.path.join(HERE, "docs", "images")
+ORDER = ("arrakis", "arrakis-night", "giedi-prime", "new-arrakeen", "caladan")
 EVENTS = ("bootScreen", "Screen_Off", "Screen_Off_Save", "lowBat")
 
 
@@ -44,9 +45,13 @@ def main(author="limaenz"):
         sheet(art, 14, (90, 98), 6, edition["colors"]["background"]).save(os.path.join(target, "consoles.webp"), quality=90)
         art = [Image.open(os.path.join(theme, "icons", "app", n + ".png")) for n in APPS]
         sheet(art, 14, (74, 74), 14, edition["colors"]["background"]).save(os.path.join(target, "apps.webp"), quality=90)
-        hero += [(events[0], events[1], shots[0])]
-    order = [hero[1], hero[0], hero[2], hero[3]]  # Arrakis first
-    sheet([p for column in zip(*order) for p in column], 4, (400, 300)).save(os.path.join(IMAGES, "hero.webp"), quality=88)
+        hero += [(name, (events[0], events[1], shots[0]), shots[2], theme)]
+    hero.sort(key=lambda h: ORDER.index(h[0]))
+    sheet([p for column in zip(*(h[1] for h in hero)) for p in column], len(ORDER), (384, 288)).save(os.path.join(IMAGES, "hero.webp"), quality=88)
+    sheet([hero[i][2] for i in (0, 1, 4)], 3, (640, 480)).save(os.path.join(IMAGES, "carousel.webp"), quality=88)
+    names = ("gb", "sfc", "arcade", "psx", "neogeo", "nds", "atari", "md", "commodore", "gba")
+    sheet([Image.open(os.path.join(hero[i % 5][3], "consoles", n + ".png")) for i, n in enumerate(names)], 5, (196, 260)).save(
+        os.path.join(IMAGES, "relics.webp"), quality=90)
 
 
 if __name__ == "__main__":
