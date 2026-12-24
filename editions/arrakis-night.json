@@ -1,0 +1,18 @@
+{
+  "name": "Arrakis Night",
+  "description": "Two moons over the open bled. Works on RedOnion and stock Onion.",
+  "wordmark": "ARRAKIS",
+  "scene": "night",
+  "charging": "breach",
+  "music": "moons",
+  "click": "drop",
+  "stock_onion": true,
+  "colors": {
+    "ink": "#04070F", "background": "#0B1120", "bar": "#070B16", "panel": "#182238", "border": "#3A4D72",
+    "text": "#F1EAD9", "muted": "#A3B1CC",
+    "selection": "#2A4C80", "selection_end": "#1C365F", "selection_text": "#FFFFFF",
+    "accent": "#6CC5FF", "accent_text": "#06121F", "danger": "#FF7A66",
+    "sky_top": "#070C1A", "sky_low": "#33507F", "sun": "#EFE6CC",
+    "sand_lit": "#6F86AE", "sand_dark": "#16213A"
+  }
+}

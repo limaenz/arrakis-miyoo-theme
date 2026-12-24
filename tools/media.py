@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Make the documentation pictures from dist/ and the previews. Usage: python3 tools/media.py [author]"""
+
+import json
+import os
+import sys
+
+from PIL import Image
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+IMAGES = os.path.join(HERE, "docs", "images")
+EVENTS = ("bootScreen", "Screen_Off", "Screen_Off_Save", "lowBat")
+
+
+def sheet(pictures, columns, size, gap=8, color="#0D0D0D"):
+    rows = -(-len(pictures) // columns)
+    out = Image.new("RGB", (columns * (size[0] + gap) + gap, rows * (size[1] + gap) + gap), color)
+    for i, im in enumerate(pictures):
+        im = im.convert("RGBA").resize(size, Image.LANCZOS)
+        out.paste(im, (gap + i % columns * (size[0] + gap), gap + i // columns * (size[1] + gap)), im)
+    return out
+
+
+def main(author="limaenz"):
+    from arrakis.devices import APPS, CONSOLES
+    hero = []
+    for file in sorted(os.listdir(os.path.join(HERE, "editions"))):
+        name = file[:-5]
+        with open(os.path.join(HERE, "editions", file), encoding="utf-8") as f:
+            edition = json.load(f)
+        theme, target = os.path.join(HERE, "dist", f"{edition['name']} by {author}"), os.path.join(IMAGES, name)
+        os.makedirs(target, exist_ok=True)
+
+        def extra(n, theme=theme):
+            return Image.open(os.path.join(theme, "skin", "extra", n + ".png")).convert("RGB")
+        events = [extra(n) for n in EVENTS]
+        sheet(events, 2, (480, 360)).save(os.path.join(target, "events.webp"), quality=88)
+        shots = [Image.open(os.path.join(target, n)) for n in sorted(os.listdir(target)) if n[:2].isdigit()]
+        sheet(shots, 3, (480, 360)).save(os.path.join(target, "screens.webp"), quality=88)
+        frames = [extra(f"chargingState{k}").resize((240, 240), Image.LANCZOS) for k in range(24)]
+        frames[0].save(os.path.join(target, "charging.webp"), save_all=True, append_images=frames[1:], duration=80, loop=0, quality=80)
+        art = [Image.open(os.path.join(theme, "icons", n + ".png")) for n in CONSOLES]
+        sheet(art, 14, (90, 98), 6, edition["colors"]["background"]).save(os.path.join(target, "consoles.webp"), quality=90)
+        art = [Image.open(os.path.join(theme, "icons", "app", n + ".png")) for n in APPS]
+        sheet(art, 14, (74, 74), 14, edition["colors"]["background"]).save(os.path.join(target, "apps.webp"), quality=90)
+        hero += [(events[0], events[1], shots[0])]
+    order = [hero[1], hero[0], hero[2]]  # Arrakis first
+    sheet([p for column in zip(*order) for p in column], 3, (480, 360)).save(os.path.join(IMAGES, "hero.webp"), quality=88)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])
